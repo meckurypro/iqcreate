@@ -1,66 +1,61 @@
 # IQ Create website
 
-A responsive, multi-page TypeScript + React + Vite website for IQ Create, a PromptIQ creative production house.
+React + Vite + TypeScript site for IQ Create, the PromptIQ studio that turns client scripts into finished AI-produced films.
+
+Clients create an account, send a script (or an idea), see an instant estimate in naira (with approximate £ and $), get a confirmed quote from the team, pay in full with Paystack, and download the finished film from their dashboard.
 
 ## Pages
 
-1. **Home** — positioning, services overview, audience use cases, interactive monthly production estimator.
-2. **What we create** — films, series, soap operas, podcasts, advertising, music videos, animation, documentaries and digital content.
-3. **Our work** — visual direction / moodboard page. The current imagery is illustrative and is explicitly not represented as client work.
-4. **How it works** — inquiry, scoping, production, review and delivery process.
-5. **Contact** — inquiry form, quote handoff from the estimator, click-to-call and WhatsApp.
-6. **Privacy** and **Terms** — starter legal pages that should be reviewed before launch.
+| Path | What it is |
+| --- | --- |
+| `/` | Simple home page: how it works, pricing calculator, samples (when added), what to expect, FAQ |
+| `/pricing` | Price examples, calculator, monthly plans (hidden until switched on) |
+| `/signup`, `/signin`, `/reset-password` | Client accounts (email + password, or Google) |
+| `/dashboard` | The client's projects and their status |
+| `/dashboard/new` | Script request form with live estimate |
+| `/dashboard/projects/:id` | Quote, Approve and pay, finished files to download |
+| `/admin` | Team only: requests, quote editor, film upload, prices, plan discounts, samples |
+| `/services`, `/work`, `/privacy`, `/terms` | Secondary pages, linked from the footer |
+
+## Pricing
+
+All prices live in one database row, `iq_create_settings`, edited in **/admin → Prices and samples**. `src/settings.ts` holds the formula (`calculateQuote`) used by the website and the admin quote editor, plus fallback defaults.
+
+- ₦50,000 per 15 minutes of total video from the client's script, however many separate videos.
+- Part blocks: per minute after the first block (default) or rounded up to whole blocks.
+- Script writing from an idea: placeholder ₦25,000 per 15 minutes (empty = quoted after review).
+- Delivery: placeholder 3 days + 5 days per 15 minutes.
+- Monthly plans: minutes per month × months with a discount table (placeholders, hidden until `plans_enabled`).
+- £ and $ figures use the approximate rates in settings; clients are always charged in naira.
+
+## Set up a new Supabase project
+
+1. Create a Supabase project for IQ Create (not the Meckury AI one; the site refuses to connect to that).
+2. In the SQL editor, run `supabase/migrations/202612210001_iq_create_client_projects.sql`. It creates every table, security rule and the two private storage buckets, and can be run again safely.
+   (The two older 202611 files are from the previous inquiry-form site and are not needed in a new project.)
+3. Sign up on the site with the team's account, then add it as an admin in the SQL editor:
+   `insert into public.iq_create_admins (user_id) select id from auth.users where email = 'you@example.com';`
+4. Auth → URL configuration: set the Site URL to `https://create.promptiq.com.ng` and add redirect URLs for `https://create.promptiq.com.ng/**` and the Vercel preview domain (`https://*-numauser1s-projects.vercel.app/**`). Enable Google under Auth → Providers if you want Google sign-in.
+5. Storage → Settings: raise the upload size limit if you want to upload large films directly (otherwise paste a download link in /admin).
+6. Vercel → Project → Environment Variables: set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to the new project's URL and publishable key, then redeploy.
+
+## Paystack (test mode)
+
+The Edge Function `supabase/functions/iq-create-paystack` starts payments, verifies them and handles the webhook. The amount always comes from the saved quote.
+
+```bash
+supabase link --project-ref YOUR-PROJECT-REF
+supabase secrets set IQ_CREATE_PAYSTACK_SECRET_KEY=sk_test_xxx
+supabase secrets set IQ_CREATE_ALLOWED_ORIGINS=https://create.promptiq.com.ng,http://localhost:5173
+supabase functions deploy iq-create-paystack --no-verify-jwt
+```
+
+In the Paystack dashboard, set the webhook URL to `https://YOUR-PROJECT-REF.supabase.co/functions/v1/iq-create-paystack`. To accept cards issued outside Nigeria, turn on international payments in Paystack (Settings → Preferences). Switch to a `sk_live_` key only when you are ready to take real payments.
 
 ## Run locally
 
 ```bash
 npm install
-cp .env.example .env.local
+cp .env.example .env.local   # fill in the new project's URL and publishable key
 npm run dev
 ```
-
-## Supabase connection
-
-The frontend connects to the existing shared IQ Supabase project using its public project URL and publishable/anon key. It only writes to a new isolated table called `public.iq_create_inquiries`.
-
-1. Copy `.env.example` to `.env.local`.
-2. Set `VITE_SUPABASE_URL` to the existing IQ Supabase project URL.
-3. Set `VITE_SUPABASE_ANON_KEY` to that project's publishable/anon key (or legacy anon key).
-4. Run `supabase/migrations/202611160001_iq_create_inquiries.sql` against the existing project using the Supabase SQL Editor or your migration workflow.
-5. Do not put a `service_role` key in a `VITE_` variable or anywhere in the browser bundle.
-
-The migration enables RLS, explicitly grants INSERT to `anon` and `authenticated`, and provides an insert-only policy. Public visitors cannot select or read submitted inquiries. Read and manage leads through a trusted admin environment or a server-side Edge Function with server-only credentials.
-
-The form intentionally fails with a clear WhatsApp fallback if Supabase environment variables are missing. It does not silently pretend that an inquiry was saved.
-
-## Vercel deployment
-
-- Import this folder/repository into Vercel.
-- Framework preset: **Vite**.
-- Build command: `npm run build`.
-- Output directory: `dist`.
-- Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and optionally `VITE_WHATSAPP_NUMBER` in Vercel Project Settings → Environment Variables.
-- Redeploy after adding or changing environment variables.
-
-Vercel's Vite SPA fallback normally handles client-side routes. If deep links return 404 in your project configuration, add a `vercel.json` rewrite (included in this project).
-
-## Quote estimator
-
-The estimator is a planning aid, not a binding quote. It calculates finished minutes from episodes per week × minutes per episode × production weeks per month. It applies editable-in-code indicative rates by content category. Update the `rates` map in `src/components/Estimator.tsx` after IQ Create finalises its pricing policy. Complexity, creative requirements, revisions and delivery expectations should be confirmed manually before a final quotation.
-
-## Before launch
-
-- Replace illustrative image references with approved IQ Create portfolio stills and ensure you have rights to use them.
-- Review the indicative rate model and quote language.
-- Review the Privacy Policy and Terms with appropriate legal advice.
-- Consider adding CAPTCHA / Turnstile and server-side rate limiting or an Edge Function before exposing the public form widely. The honeypot in the current form is only a basic spam deterrent.
-- Admin dashboard: see the section below.
-
-## Admin dashboard (`/admin`)
-
-Sign in with a Meckury AI admin account (same Supabase project; access is decided by `public.is_admin()`, i.e. `profiles.role = 'admin'`). A subtle "Admin" link sits in the site footer.
-
-- **Pricing**: edit the rate per minute for each content type, the minimum monthly price, slider limits and the preselected content type. The website estimator reads these live from `iq_create_pricing_rates` / `iq_create_pricing_settings`. `src/pricing.ts` keeps the old values only as an offline fallback.
-- **Inquiries**: read submissions and update their status (admins can change nothing else).
-
-Authorization is enforced by row-level security (migration `202611160002_iq_create_admin_pricing.sql`), not by the UI. For Google sign-in, add `https://<your-domain>/admin` to the Supabase Auth redirect URLs.

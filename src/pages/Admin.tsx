@@ -5,12 +5,12 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, LoaderCircle, LogOut } from 'lucide-react'
 import '../admin/admin.css'
 import { useAdmin } from '../admin/useAdmin'
-import PricingEditor from '../admin/PricingEditor'
-import Inquiries from '../admin/Inquiries'
+import Requests from '../admin/Requests'
+import SettingsEditor from '../admin/SettingsEditor'
 
 export default function Admin() {
   const admin = useAdmin()
-  const [tab, setTab] = useState<'pricing' | 'inquiries'>('pricing')
+  const [tab, setTab] = useState<'requests' | 'settings'>('requests')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -48,7 +48,7 @@ export default function Admin() {
   if (admin.status === 'signed_out') return <div className="adm-page">{header}
     <form className="adm-narrow adm-card" onSubmit={submit}>
       <h1>Admin sign in</h1>
-      <p className="adm-muted">Use your Meckury AI admin account.</p>
+      <p className="adm-muted">For the IQ Create team only.</p>
       <label className="adm-field"><span>Email</span><input type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)}/></label>
       <label className="adm-field"><span>Password</span><input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}/></label>
       {error && <div className="adm-msg-error">{error}</div>}
@@ -56,16 +56,16 @@ export default function Admin() {
       <button className="adm-btn adm-btn-ghost" type="button" onClick={async () => setError(await admin.signInWithGoogle())}>Continue with Google</button>
     </form></div>
 
-  if (admin.status === 'denied') return <div className="adm-page">{header}<div className="adm-narrow adm-card"><h1>No admin access</h1><p className="adm-muted">{admin.email} is signed in, but it is not a Meckury AI admin account.</p></div></div>
+  if (admin.status === 'denied') return <div className="adm-page">{header}<div className="adm-narrow adm-card"><h1>No admin access</h1><p className="adm-muted">{admin.email} is signed in, but it is not on the IQ Create team list.</p></div></div>
 
   return <div className="adm-page">{header}
     <main className="adm-main">
       <h1>IQ Create admin</h1>
       <nav className="adm-tabs" aria-label="Admin sections">
-        <button type="button" className={tab === 'pricing' ? 'on' : ''} onClick={() => setTab('pricing')}>Pricing</button>
-        <button type="button" className={tab === 'inquiries' ? 'on' : ''} onClick={() => setTab('inquiries')}>Inquiries</button>
+        <button type="button" className={tab === 'requests' ? 'on' : ''} onClick={() => setTab('requests')}>Requests</button>
+        <button type="button" className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}>Prices and samples</button>
       </nav>
-      {tab === 'pricing' ? <PricingEditor/> : <Inquiries/>}
+      {tab === 'requests' ? <Requests/> : <SettingsEditor/>}
     </main>
   </div>
 }

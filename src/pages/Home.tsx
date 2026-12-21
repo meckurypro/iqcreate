@@ -1,55 +1,125 @@
-import { ArrowDown, ArrowRight, ArrowUpRight, Clapperboard, Headphones, Megaphone, Music2, Sparkles } from 'lucide-react'
+// src/pages/Home.tsx
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import Estimator from '../components/Estimator'
+import { ArrowRight, ChevronDown, Play } from 'lucide-react'
+import QuoteCalculator from '../components/QuoteCalculator'
+import { approxForeign, naira, useConfig } from '../settings'
+import type { Sample } from '../settings'
+import { useAuth } from '../auth'
 import { whatsappLink } from '../lib'
 
-const capabilities = [
-  { icon: Clapperboard, title: 'Films & series', text: 'Feature films, episodic dramas, soap operas, short films and cinematic stories.' },
-  { icon: Headphones, title: 'Podcasts & audio', text: 'Video podcasts, audio-led shows, interviews, audio dramas and narrated stories.' },
-  { icon: Megaphone, title: 'Advertising', text: 'Campaign films, product stories, explainers and branded content for agencies and businesses.' },
-  { icon: Music2, title: 'Music videos', text: 'Visual worlds, performance videos, lyric videos and creative treatments for artists.' },
-]
+function SampleCard({ sample }: { sample: Sample }) {
+  return <a className="sample-card" href={sample.video_url} target="_blank" rel="noreferrer">
+    <div className="sample-thumb" style={sample.poster_url ? { backgroundImage: `url(${sample.poster_url})` } : undefined}><span><Play size={18} /></span></div>
+    <strong>{sample.title}</strong>
+    {sample.category && <small>{sample.category}</small>}
+  </a>
+}
+
+function Faq({ q, children }: { q: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return <div className={open ? 'faq-item open' : 'faq-item'}>
+    <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}>{q}<ChevronDown size={18} /></button>
+    {open && <div className="faq-answer">{children}</div>}
+  </div>
+}
 
 export default function Home() {
+  const { config } = useConfig()
+  const { session } = useAuth()
+  const s = config.settings
+  const samples = config.samples.filter(x => x.is_active)
+  const start = session ? '/dashboard/new' : '/signup'
+
   return <>
-    <section className="hero">
+    <section className="hero hero-simple">
       <div className="hero-image" aria-hidden="true" />
       <div className="hero-overlay" />
       <div className="container hero-content">
-        <div className="hero-kicker"><span className="kicker-line"/> AI-POWERED CREATIVE PRODUCTION</div>
-        <h1>Your imagination.<br/><em>Our execution.</em></h1>
-        <p className="hero-lead">Bring your story. We shoot it. Films, series, podcasts, music videos and campaigns — made with the power of AI and the craft of a production team.</p>
-        <div className="hero-actions"><Link to="/contact" className="button button-primary">Start a project <ArrowUpRight size={17}/></Link><a href="#what-we-create" className="button button-ghost">Explore what we create <ArrowDown size={16}/></a></div>
-        <div className="hero-proof"><span><Sparkles size={15}/> Your idea, brought to life</span><span className="proof-separator"/><span>From first brief to final cut</span></div>
-      </div>
-      <div className="hero-side-label">A PROMPTIQ COMPANY · EST. FOR WHAT'S NEXT</div>
-      <div className="hero-bottom container"><span>01 / THE CREATIVE PRODUCTION STUDIO</span><span>SCROLL TO EXPLORE ↓</span></div>
-    </section>
-
-    <section className="intro-section section-pad">
-      <div className="container intro-grid">
-        <div><span className="eyebrow">THE IDEA IS YOURS</span><h2>You bring the story.<br/><em>We bring it to screen.</em></h2></div>
-        <div className="intro-text"><p>Not every storyteller wants to become a filmmaker. Not every brand has an in-house production team. And not every creative idea should stop at the idea stage.</p><p>IQ Create is a creative production house built to turn concepts, scripts and briefs into finished content. You focus on what you want to say. We handle the making.</p><Link to="/process" className="text-link">See how we work <ArrowUpRight size={16}/></Link></div>
+        <div className="hero-kicker"><span className="kicker-line" /> IQ CREATE · A PROMPTIQ COMPANY</div>
+        <h1>Send us your script.<br /><em>We make the film.</em></h1>
+        <p className="hero-lead">Films, series, ads and music videos made with AI by our production team. You see the price in naira before you pay, and you download the finished film from your dashboard.</p>
+        <div className="hero-actions">
+          <Link to={start} className="button button-primary">Get a quote <ArrowRight size={16} /></Link>
+          <a href="#how" className="button button-ghost">See how it works</a>
+        </div>
+        <p className="hero-price">From {naira(s.block_price_naira)} per {s.block_minutes} minutes of finished video <span>{approxForeign(s.block_price_naira, s)}</span></p>
       </div>
     </section>
 
-    <section className="capabilities-section section-pad" id="what-we-create">
+    <section className="home-section" id="how">
       <div className="container">
-        <div className="section-heading"><div><span className="eyebrow">ONE STUDIO. MANY FORMATS.</span><h2>What can we <em>create?</em></h2></div><p>We are not tied to one genre, format or industry. If you can imagine it, let's discuss how to produce it.</p></div>
-        <div className="capability-grid">{capabilities.map(({icon: Icon, title, text}, i) => <article className="capability-card" key={title}><div className="capability-top"><span>0{i+1}</span><Icon size={22}/></div><h3>{title}</h3><p>{text}</p><Link to="/services" aria-label={`Explore ${title}`}><ArrowUpRight size={18}/></Link></article>)}</div>
-        <div className="capability-bottom"><span>AND MORE: ANIMATION · DOCUMENTARIES · EXPLAINERS · SOCIAL CONTENT</span><Link to="/services" className="text-link">Explore all services <ArrowRight size={16}/></Link></div>
+        <span className="eyebrow">HOW IT WORKS</span>
+        <h2 className="home-h2">Four steps from script to finished film</h2>
+        <ol className="steps">
+          <li><span>1</span><div><h3>Send your script</h3><p>Create an account, then paste or upload your script. Tell us the look you want, the aspect ratio and anything else we should know. No script yet? Describe your idea and we can write it.</p></div></li>
+          <li><span>2</span><div><h3>Get your quote</h3><p>You see an estimate straight away. We read your script and confirm the length, the price in naira and the delivery date on your project page.</p></div></li>
+          <li><span>3</span><div><h3>Approve and pay</h3><p>Pay the full amount by card or bank transfer. Cards from the UK, US, Canada and Europe work. Production starts once the payment clears.</p></div></li>
+          <li><span>4</span><div><h3>Download your film</h3><p>We upload the finished film to your project page. Watch it, ask for the {s.revisions_included === 1 ? 'included round' : `${s.revisions_included} included rounds`} of changes, and download it.</p></div></li>
+        </ol>
       </div>
     </section>
 
-    <section className="audience-section section-pad">
-      <div className="container audience-grid">
-        <div className="audience-image"><img src="https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=1200&q=85" alt="Cinema screen in a dark theatre"/><div className="image-caption">CREATIVE IDEAS. PRODUCTION-READY.</div></div>
-        <div className="audience-copy"><span className="eyebrow">BUILT FOR CREATIVE PEOPLE</span><h2>Whatever your role,<br/><em>we can make it.</em></h2><div className="audience-list"><div><span>01</span><p><strong>Creators & storytellers</strong>Bring your script, series idea or story universe. We'll help turn it into a production.</p></div><div><span>02</span><p><strong>Advertising agencies</strong>Bring your client's brief. We'll produce the campaign content your team has sold.</p></div><div><span>03</span><p><strong>Music video producers</strong>Bring the artist, track and creative direction. We'll build the visual experience.</p></div><div><span>04</span><p><strong>Businesses & organisations</strong>Bring your message. We'll make films, explainers and branded content that communicate it.</p></div></div><Link to="/contact" className="button button-outline">Tell us what you have in mind <ArrowUpRight size={16}/></Link></div>
+    <section className="home-section home-alt" id="pricing">
+      <div className="container price-grid">
+        <div>
+          <span className="eyebrow">PRICING</span>
+          <h2 className="home-h2">One simple rate</h2>
+          <div className="rate-card">
+            <div><strong>{naira(s.block_price_naira)}</strong><span>per {s.block_minutes} minutes of video, from your script</span><small>{approxForeign(s.block_price_naira, s)}</small></div>
+            {s.script_writing_price_per_block_naira !== null && <div><strong>+ {naira(s.script_writing_price_per_block_naira)}</strong><span>per {s.block_minutes} minutes if we write the script from your idea</span><small>{approxForeign(s.script_writing_price_per_block_naira, s)}</small></div>}
+          </div>
+          <p className="price-copy">Minutes are counted across all your videos. Ten 6-minute episodes is 60 minutes, priced the same as one 60-minute film.</p>
+          <Link to="/pricing" className="text-link">Full pricing and monthly plans <ArrowRight size={15} /></Link>
+        </div>
+        <QuoteCalculator />
       </div>
     </section>
 
-    <Estimator />
+    {samples.length > 0 && <section className="home-section" id="samples">
+      <div className="container">
+        <span className="eyebrow">SAMPLES</span>
+        <h2 className="home-h2">Films we have made</h2>
+        <div className="sample-grid">{samples.map(x => <SampleCard key={x.id ?? x.title} sample={x} />)}</div>
+      </div>
+    </section>}
 
-    <section className="closing-cta section-pad"><div className="container closing-inner"><span className="eyebrow">THE NEXT STEP IS YOURS</span><h2>Have a story worth<br/><em>bringing to life?</em></h2><p>Tell us what you're imagining. We'll help you figure out what it takes to make it real.</p><div className="closing-actions"><Link to="/contact" className="button button-primary">Start an inquiry <ArrowUpRight size={17}/></Link><a href={whatsappLink()} target="_blank" rel="noreferrer" className="button button-ghost">Chat with us on WhatsApp</a></div></div><div className="closing-decoration">IQ CREATE</div></section>
+    <section className="home-section" id="expect">
+      <div className="container expect-simple">
+        <div>
+          <span className="eyebrow">BEFORE YOU ORDER</span>
+          <h2 className="home-h2">What to expect</h2>
+        </div>
+        <dl className="expect-dl">
+          <div><dt>Your script will be adapted</dt><dd>{s.adaptation_notice}</dd></div>
+          <div><dt>Changes after delivery</dt><dd>{s.revisions_included === 0 ? 'Changes after delivery are quoted separately.' : `${s.revisions_included === 1 ? 'One round' : `${s.revisions_included} rounds`} of changes is included. Bigger changes, like a new storyline, are quoted separately.`}</dd></div>
+          <div><dt>If we can't make it</dt><dd>If we decide we can't produce your script after you pay, we refund you in full. Once production starts, you can cancel and get back the part of the work we haven't done.</dd></div>
+          <div><dt>You own the film</dt><dd>When the project is paid in full, the finished film is yours to publish and sell. You must own or have permission for your script, music and any real people in it.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section className="home-section home-alt" id="faq">
+      <div className="container faq-wrap">
+        <div><span className="eyebrow">QUESTIONS</span><h2 className="home-h2">Frequently asked</h2><p className="price-copy">Something else? <a className="inline-link" href={whatsappLink()} target="_blank" rel="noreferrer">Ask us on WhatsApp</a>.</p></div>
+        <div className="faq-list">
+          <Faq q="Can I pay from outside Nigeria?">Yes. Pay in naira with a Visa or Mastercard issued anywhere, or by Nigerian bank transfer. Your bank converts the amount, so the pound or dollar figures we show are only a guide.</Faq>
+          <Faq q="How long does it take?">About {s.turnaround_base_days + s.turnaround_days_per_block} days for {s.block_minutes} minutes, plus about {s.turnaround_days_per_block} days for every extra {s.block_minutes} minutes. Your quote shows the exact date.</Faq>
+          <Faq q="Do I need to be technical?">No. If you can write or describe your story, we handle the rest. You don't need to learn any AI tools.</Faq>
+          <Faq q="What can you make?">Short films, series and soap opera episodes, ads, music videos, animated stories and YouTube content. Any aspect ratio, including 9:16 for TikTok and Reels.</Faq>
+          <Faq q="Why won't the film match my script exactly?">AI can't produce some scenes well, and some content is refused by the tools. We rewrite those parts and smooth the story so it flows, and we tell you what we changed.</Faq>
+          {s.plans_enabled
+            ? <Faq q="Can I order every month?">Yes. Monthly plans give you a set number of minutes each month at a lower rate. See the pricing page.</Faq>
+            : <Faq q="Can I order every month?">Monthly plans with a lower rate are coming soon. For now, send each project separately or message us about regular work.</Faq>}
+        </div>
+      </div>
+    </section>
+
+    <section className="closing-simple">
+      <div className="container closing-simple-inner">
+        <h2>Have a script ready?</h2>
+        <Link to={start} className="button button-primary">Get a quote <ArrowRight size={16} /></Link>
+      </div>
+    </section>
   </>
 }

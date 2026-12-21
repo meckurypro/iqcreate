@@ -8,14 +8,14 @@ export type AdminState = {
   email: string
 }
 
-/** Signs in with a Meckury AI account and checks it with the same is_admin() the platform uses. */
+/** Signs in and checks the account with public.iq_create_is_admin(). */
 export function useAdmin() {
   const [state, setState] = useState<AdminState>({ status: supabase ? 'loading' : 'unconfigured', email: '' })
 
   const check = useCallback(async (session: Session | null) => {
     if (!supabase) return
     if (!session) { setState({ status: 'signed_out', email: '' }); return }
-    const { data, error } = await supabase.rpc('is_admin')
+    const { data, error } = await supabase.rpc('iq_create_is_admin')
     setState({ status: !error && data === true ? 'admin' : 'denied', email: session.user.email ?? '' })
   }, [])
 
