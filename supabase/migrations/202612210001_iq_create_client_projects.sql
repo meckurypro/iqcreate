@@ -13,6 +13,7 @@ create table if not exists public.iq_create_admins (
 );
 alter table public.iq_create_admins enable row level security;
 revoke all on table public.iq_create_admins from anon, authenticated;
+-- No policies on purpose: only iq_create_is_admin() (security definer) reads this table.
 -- Add the team by hand in the SQL editor:
 --   insert into public.iq_create_admins (user_id) select id from auth.users where email = 'you@example.com';
 
@@ -30,6 +31,8 @@ begin
   return shared_admin;
 end;
 $$;
+-- Row-level security policies call this as the signed-in (or anonymous) user, so both roles keep EXECUTE.
+-- It only answers "is the caller an admin?" and reveals nothing else.
 revoke all on function public.iq_create_is_admin() from public;
 grant execute on function public.iq_create_is_admin() to anon, authenticated;
 
@@ -230,6 +233,9 @@ begin
   return new;
 end;
 $$;
+
+-- Trigger function only: nobody needs to call it through the API.
+revoke execute on function public.iq_create_projects_guard() from public, anon, authenticated;
 
 drop trigger if exists iq_create_projects_guard on public.iq_create_projects;
 create trigger iq_create_projects_guard before insert or update on public.iq_create_projects
