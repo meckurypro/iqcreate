@@ -8,6 +8,8 @@ import { approxForeign, dayDate, minutesLabel, naira, quoteOrder, timingLabel, u
 import type { VideoPlan } from '../settings'
 import PlanEditor from '../components/PlanEditor'
 import StatusBadge from './StatusBadge'
+import FilmTotal from '../components/FilmTotal'
+import { clockLength } from '../videoLength'
 
 const flow: ProjectStatus[] = ['in_review', 'quoted', 'paid', 'in_production', 'delivered']
 
@@ -166,7 +168,8 @@ export default function ProjectPage() {
 
           {p.paid_at && files.length > 0 && <div className="card">
             <span className="eyebrow">YOUR FILES</span>
-            <ul className="file-list">{files.map(d => <li key={d.id}><span>{d.title}<small>{formatDate(d.created_at)}</small></span><button type="button" className="button button-outline" onClick={() => void openFile(d)}>{d.file_path ? <><Download size={15} /> Download</> : <><ExternalLink size={15} /> Open</>}</button></li>)}</ul>
+            <ul className="file-list">{files.map(d => <li key={d.id}><span>{d.title}<small>{d.duration_seconds !== null ? `${clockLength(Number(d.duration_seconds))} · ` : ''}{formatDate(d.created_at)}</small></span><button type="button" className="button button-outline" onClick={() => void openFile(d)}>{d.file_path ? <><Download size={15} /> Download</> : <><ExternalLink size={15} /> Open</>}</button></li>)}</ul>
+            <FilmTotal files={files} quoted={p.quote_minutes ?? p.estimate_minutes} />
             {p.status === 'delivered' && <p className="muted">Want changes? {s.revisions_included > 0 ? `${s.revisions_included === 1 ? 'One round is' : `${s.revisions_included} rounds are`} included. ` : ''}<a className="inline-link" href={whatsappLink(`Hello IQ Create. I'd like changes to my project "${p.title}".`)} target="_blank" rel="noreferrer">Tell us on WhatsApp</a>.</p>}
           </div>}
 

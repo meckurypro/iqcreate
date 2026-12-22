@@ -6,6 +6,7 @@ import { errorText, supabase } from '../lib'
 import { clearConfigCache, fetchConfig } from '../settings'
 import type { Sample } from '../settings'
 import { SamplePlayer, embedUrl } from '../components/Samples'
+import { clockLength, videoDuration } from '../videoLength'
 
 const BUCKET = 'iq-create-samples'
 const ratios = ['16:9', '9:16', '1:1', '4:5', '4:3', '2.39:1']
@@ -19,12 +20,12 @@ function nearestRatio(w: number, h: number) {
 }
 
 /** Reads a video file's size and grabs a frame to use as its thumbnail. */
-function inspectVideo(file: File): Promise<{ ratio: string; poster: Blob | null }> {
+function inspectVideo(file: File): Promise<{ ratio: string; poster: Blob | null; seconds: number | null }> {
   return new Promise(resolve => {
     const url = URL.createObjectURL(file)
     const v = document.createElement('video')
     v.preload = 'metadata'; v.muted = true; v.playsInline = true; v.src = url
-    const done = (ratio: string, poster: Blob | null) => { URL.revokeObjectURL(url); resolve({ ratio, poster }) }
+    const done = (ratio: string, poster: Blob | null) => { URL.revokeObjectURL(url); resolve({ ratio, poster, seconds: Number.isFinite(v.duration) && v.duration > 0 ? Math.round(v.duration * 100) / 100 : null }) }
     v.onloadedmetadata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 2) }
     v.onseeked = () => {
       const ratio = v.videoWidth && v.videoHeight ? nearestRatio(v.videoWidth, v.videoHeight) : '16:9'
@@ -55,7 +56,20 @@ export default function SamplesEditor() {
 
   const load = useCallback(async () => {
     clearConfigCache()
-    try { setSamples((await fetchConfig()).samples) } catch (e) { setErr(errorText(e)) }
+    try {
+      const list = (await fetchConfig()).samples
+      setSamples(list)
+      // Uploaded samples added before lengths were recorded: read and save them once.
+      let changed = false
+      for (const sm of list) {
+        if (!supabase || !sm.id || !sm.video_path || sm.duration_seconds != null) continue
+        const sec = await videoDuration(sm.video_url)
+        if (sec === null) continue
+        const r = await supabase.from('iq_create_samples').update({ duration_seconds: sec }).eq('id', sm.id)
+        if (!r.error) { sm.duration_seconds = sec; changed = true }
+      }
+      if (changed) setSamples([...list])
+    } catch (e) { setErr(errorText(e)) }
   }, [])
   useEffect(() => { void load() }, [load])
 
@@ -76,13 +90,16 @@ export default function SamplesEditor() {
       let video_path: string | null = null
       let poster_url: string | null = null
       let poster_path: string | null = null
+      let duration_seconds: number | null = null
       const folder = crypto.randomUUID()
       if (file) {
         video_path = `${folder}/${safeName(file.name)}`
         const up = await supabase.storage.from(BUCKET).upload(video_path, file, { contentType: file.type || 'video/mp4' })
         if (up.error) throw up.error
         video_url = supabase.storage.from(BUCKET).getPublicUrl(video_path).data.publicUrl
-        const posterBlob = poster ?? (await inspectVideo(file)).poster
+        const info = await inspectVideo(file)
+        duration_seconds = info.seconds ?? await videoDuration(file)
+        const posterBlob = poster ?? info.poster
         if (posterBlob) {
           poster_path = `${folder}/poster.jpg`
           const pu = await supabase.storage.from(BUCKET).upload(poster_path, posterBlob, { contentType: poster?.type || 'image/jpeg' })
@@ -101,7 +118,7 @@ export default function SamplesEditor() {
       const order = ((samples ?? []).reduce((m, x) => Math.max(m, x.sort_order), 0)) + 10
       const ins = await supabase.from('iq_create_samples').insert({
         title: form.title.trim(), category: form.category.trim(), description: form.description.trim(),
-        video_url, video_path, poster_url, poster_path, aspect_ratio: form.aspect, sort_order: order, is_active: true,
+        video_url, video_path, poster_url, poster_path, aspect_ratio: form.aspect, sort_order: order, is_active: true, duration_seconds,
       })
       if (ins.error) throw ins.error
       setForm({ title: '', category: '', description: '', link: '', aspect: '16:9' }); setFile(null); setPoster(null)
@@ -172,7 +189,7 @@ export default function SamplesEditor() {
       {samples?.length === 0 && <p className="adm-muted">No samples yet. The Samples section stays hidden on the home page until you add one.</p>}
       <div className="adm-samples">
         {samples?.map((sm, i) => <div key={sm.id} className={sm.is_active ? 'adm-sample' : 'adm-sample off'}>
-          <button type="button" className="adm-sample-thumb" onClick={() => setWatch(sm)} aria-label={`Watch ${sm.title}`} style={sm.poster_url ? { backgroundImage: `url(${sm.poster_url})` } : undefined}><Play size={16} /></button>
+          <button type="button" className="adm-sample-thumb" onClick={() => setWatch(sm)} aria-label={`Watch ${sm.title}`} style={sm.poster_url ? { backgroundImage: `url(${sm.poster_url})` } : undefined}><Play size={16} />{sm.duration_seconds != null && <span className="adm-sample-len">{clockLength(Number(sm.duration_seconds))}</span>}</button>
           <div className="adm-sample-fields">
             <input defaultValue={sm.title} onBlur={e => e.target.value.trim() && e.target.value !== sm.title && void update(sm, { title: e.target.value.trim() })} aria-label="Title" />
             <input defaultValue={sm.category} onBlur={e => e.target.value !== sm.category && void update(sm, { category: e.target.value.trim() })} placeholder="Type" aria-label="Type" />

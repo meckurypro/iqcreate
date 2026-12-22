@@ -12,6 +12,8 @@ import { useAuth } from '../auth'
 import { whatsappLink } from '../lib'
 import { delay, prefersReducedMotion } from '../motion'
 import { SamplePlayer, embedUrl } from '../components/Samples'
+import { clockLength } from '../videoLength'
+import PostCredits from '../components/PostCredits'
 
 const img = (id: string, w = 1800) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=72`
 
@@ -130,7 +132,7 @@ function Reel({ samples, start }: { samples: Sample[]; start: string }) {
             <span className="reel-no">{pad(n + 1)}</span>
           </div>
           <strong>{x.title}</strong>
-          <small>{[x.category, x.aspect_ratio].filter(Boolean).join(' · ')}</small>
+          <small>{[x.category, x.aspect_ratio, x.duration_seconds != null ? clockLength(Number(x.duration_seconds)) : ''].filter(Boolean).join(' · ')}</small>
         </button>)
         : GENRES.map((g, n) => <Link key={g.title} to={start} className="reel-card" data-reveal style={delay(n * 80)}>
           <div className="reel-frame">
@@ -182,7 +184,7 @@ export default function Home() {
 
     <section className="opening-foot">
       <div className="container opening-foot-grid">
-        <p className="opening-lead" data-reveal style={delay(200)}>Bring a finished script or just an idea. We write, produce and deliver the film with AI, and you download it from your dashboard.</p>
+        <p className="opening-lead" data-reveal style={delay(200)}>Bring a finished script or just an idea. We write the script if you need one, make the film with AI, then edit, colour grade and mix the sound. You download it from your dashboard.</p>
         <div className="opening-act" data-reveal style={delay(280)}>
           <Link to={start} className="button button-primary button-big">Start your film <ArrowRight size={17} /></Link>
           <a href="#reel" className="quiet-link">Browse the reel <ChevronDown size={16} /></a>
@@ -228,11 +230,25 @@ export default function Home() {
       </div>
     </section>
 
+    <section className="act" id="post">
+      <div className="container post-stage">
+        <header className="act-head act-head-tight" data-reveal="left">
+          <span className="act-no">03</span>
+          <div>
+            <h2 className="act-title">Finished in post</h2>
+            <p className="act-sub">AI makes the shots. Our team finishes them into a film you can publish.</p>
+            <p className="post-note">Every order goes through full post-production before it reaches you, and the price on your quote already covers it.</p>
+          </div>
+        </header>
+        <div data-reveal="right"><PostCredits /></div>
+      </div>
+    </section>
+
     <section className="act act-glow" id="pricing">
       <div className="container price-stage">
         <div data-reveal="left">
           <header className="act-head act-head-tight">
-            <span className="act-no">03</span>
+            <span className="act-no">04</span>
             <h2 className="act-title">Priced by length and time</h2>
           </header>
           <p className="big-rate"><strong>{naira(minCharge)}</strong><span>for a {lengthWords(s.min_order_minutes)} film, ready in {firstDays} days</span></p>
@@ -243,7 +259,7 @@ export default function Home() {
             <li>Minutes count across all your videos, and you can set a different day for each video in a series.</li>
             {s.writing_percent !== null && <li>No script yet? We write it for {s.writing_percent}% on top.</li>}
           </ul>
-          <Link to="/pricing" className="text-link">Full pricing and monthly plans <ArrowUpRight size={15} /></Link>
+          <Link to="/pricing" className="text-link">Full pricing <ArrowUpRight size={15} /></Link>
         </div>
         <div data-reveal="right"><QuoteCalculator /></div>
       </div>
@@ -252,7 +268,7 @@ export default function Home() {
     <section className="act" id="expect">
       <div className="container">
         <header className="act-head" data-reveal>
-          <span className="act-no">04</span>
+          <span className="act-no">05</span>
           <div><h2 className="act-title">Before you order</h2></div>
         </header>
         <dl className="terms">
@@ -267,14 +283,15 @@ export default function Home() {
     <section className="act act-paper" id="faq">
       <div className="container faq-wrap">
         <header className="act-head act-head-tight" data-reveal="left">
-          <span className="act-no">05</span>
+          <span className="act-no">06</span>
           <div>
             <h2 className="act-title">Questions</h2>
             <p className="act-sub">Something else? <a className="inline-link" href={whatsappLink()} target="_blank" rel="noreferrer">Ask us on WhatsApp</a>.</p>
           </div>
         </header>
         <div className="faq-list" data-reveal="right">
-          <Faq q="I don't have a script. Can you still help?">Yes. Describe your idea in a few lines, who it's about and how it should feel, and we write the script for you.{s.script_writing_price_per_block_naira !== null && ` Writing costs ${naira(s.script_writing_price_per_block_naira)} per ${s.block_minutes} minutes on top of production.`}</Faq>
+          <Faq q="I don't have a script. Can you still help?">Yes. Describe your idea in a few lines, who it's about and how it should feel, and we write the script for you.{s.writing_percent !== null && ` Writing adds ${s.writing_percent}% to the production price, and at least ${naira(s.writing_min_naira)}.`}</Faq>
+          <Faq q="Is editing included?">Yes. Editing, colour grading, visual effects, sound design and music are part of every order, and your quote already includes them. Subtitles are free too if you ask for them when you order.</Faq>
           <Faq q="Can I pay from outside Nigeria?">Yes. You pay in naira with a Visa or Mastercard issued anywhere, or by Nigerian bank transfer. Your bank converts the amount, so the pound and dollar figures we show are only a guide.</Faq>
           <Faq q="How long does it take?">{firstDays} days for anything up to {s.turnaround_base_minutes} minutes, from a 30-second ad to a 15-minute episode. Each extra {s.turnaround_step_minutes} minutes adds {extraDay}, so 30 minutes takes {calculateQuote({ minutes: 30, source: 'client_script' }, config).days} days. Your quote shows the exact date.</Faq>
           <Faq q="Do I need to be technical?">No. If you can write or describe your story, we handle the rest. You don't need to learn any AI tools.</Faq>

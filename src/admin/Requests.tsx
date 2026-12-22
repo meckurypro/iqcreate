@@ -6,6 +6,8 @@ import type { Deliverable, Project, ProjectStatus } from '../lib'
 import { deliveryDays, minutesLabel, naira, quoteOrder, useConfig } from '../settings'
 import type { VideoPlan } from '../settings'
 import PlanEditor from '../components/PlanEditor'
+import FilmTotal from '../components/FilmTotal'
+import { clockLength, videoDuration } from '../videoLength'
 
 type Profile = { id: string; full_name: string; phone: string; country: string; company: string; email: string }
 const filters: (ProjectStatus | 'all')[] = ['all', 'in_review', 'quoted', 'paid', 'in_production', 'delivered', 'cancelled']
@@ -75,7 +77,21 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
   const loadFiles = useCallback(async () => {
     if (!supabase) return
     const { data } = await supabase.from('iq_create_deliverables').select('*').eq('project_id', p.id).order('created_at')
-    setFiles((data ?? []) as Deliverable[])
+    const list = (data ?? []) as Deliverable[]
+    setFiles(list)
+    // Films uploaded before lengths were recorded: read them once and save the length.
+    const missing = list.filter(d => d.file_path && d.duration_seconds === null && /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(d.file_path))
+    if (!missing.length) return
+    let changed = false
+    for (const d of missing) {
+      const signed = await supabase.storage.from('iq-create-films').createSignedUrl(d.file_path!, 600)
+      if (!signed.data?.signedUrl) continue
+      const sec = await videoDuration(signed.data.signedUrl)
+      if (sec === null) continue
+      const up = await supabase.from('iq_create_deliverables').update({ duration_seconds: sec }).eq('id', d.id)
+      if (!up.error) { d.duration_seconds = sec; changed = true }
+    }
+    if (changed) setFiles([...list])
   }, [p.id])
   useEffect(() => { void loadFiles() }, [loadFiles])
 
@@ -109,7 +125,8 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
       const path = `${p.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-80)}`
       const up = await supabase.storage.from('iq-create-films').upload(path, file, { contentType: file.type || undefined })
       if (up.error) throw up.error
-      const ins = await supabase.from('iq_create_deliverables').insert({ project_id: p.id, title: file.name, file_path: path, size_bytes: file.size })
+      const duration_seconds = await videoDuration(file)
+      const ins = await supabase.from('iq_create_deliverables').insert({ project_id: p.id, title: file.name, file_path: path, size_bytes: file.size, duration_seconds })
       if (ins.error) throw ins.error
       await loadFiles()
     }, 'File uploaded.')
@@ -195,7 +212,8 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
     <div className="adm-card">
       <h2>Finished film</h2>
       {!paid && <p className="adm-muted">You can add files now; the client sees them only after paying.</p>}
-      {files.length > 0 && <ul className="adm-files">{files.map(d => <li key={d.id}><span>{d.title}{d.size_bytes ? ` · ${(d.size_bytes / 1048576).toFixed(1)} MB` : ''}{d.external_url ? ' · link' : ''}</span><button type="button" aria-label="Remove" onClick={() => void removeFile(d)}><Trash2 size={14} /></button></li>)}</ul>}
+      {files.length > 0 && <ul className="adm-files">{files.map(d => <li key={d.id}><span>{d.title}{d.duration_seconds !== null ? ` · ${clockLength(Number(d.duration_seconds))}` : ''}{d.size_bytes ? ` · ${(d.size_bytes / 1048576).toFixed(1)} MB` : ''}{d.external_url ? ' · link' : ''}</span><button type="button" aria-label="Remove" onClick={() => void removeFile(d)}><Trash2 size={14} /></button></li>)}</ul>}
+      {files.length > 0 && <FilmTotal files={files} quoted={p.quote_minutes ?? p.estimate_minutes} />}
       <label className="adm-btn adm-btn-ghost adm-upload"><Upload size={14} /> {busy === 'upload' ? 'Uploading…' : 'Upload a file'}<input type="file" accept="video/*,.zip,.srt,.pdf" disabled={!!busy} onChange={e => { const f = e.target.files?.[0]; if (f) void uploadFilm(f); e.target.value = '' }} /></label>
       <p className="adm-muted">Large films upload more reliably as a link (Google Drive, Cloudflare R2, Dropbox).</p>
       <div className="adm-grid">

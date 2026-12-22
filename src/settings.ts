@@ -38,7 +38,7 @@ export type Settings = {
 
 export type Pair = [number, number]
 export type PlanDiscount = { id?: string; months: number; min_monthly_minutes: number; discount_percent: number; is_active: boolean }
-export type Sample = { id?: string; title: string; category: string; description: string; video_url: string; poster_url: string | null; video_path: string | null; poster_path: string | null; aspect_ratio: string; sort_order: number; is_active: boolean }
+export type Sample = { id?: string; title: string; category: string; description: string; video_url: string; poster_url: string | null; video_path: string | null; poster_path: string | null; aspect_ratio: string; sort_order: number; is_active: boolean; duration_seconds?: number | null }
 
 export const defaultSettings: Settings = {
   block_minutes: 15,

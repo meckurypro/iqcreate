@@ -1,6 +1,7 @@
 // src/components/Samples.tsx
 // Sample film cards and a player that fits any aspect ratio (16:9, 9:16, 1:1, 4:5, 2.39:1 ...).
 import { useEffect, useRef, useState } from 'react'
+import { clockLength } from '../videoLength'
 import { Play, X } from 'lucide-react'
 import type { Sample } from '../settings'
 import { delay } from '../motion'
@@ -44,6 +45,7 @@ export function SampleCard({ sample, onOpen, i = 0 }: { sample: Sample; onOpen: 
       </div>
       <span className="sample-play"><Play size={18} fill="currentColor" /></span>
       <span className="sample-ratio">{sample.aspect_ratio}</span>
+      {sample.duration_seconds != null && <span className="sample-len">{clockLength(Number(sample.duration_seconds))}</span>}
     </div>
     <strong>{sample.title}</strong>
     {(sample.category || sample.description) && <small>{[sample.category, sample.description].filter(Boolean).join(' · ')}</small>}

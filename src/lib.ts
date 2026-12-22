@@ -68,7 +68,7 @@ export type Project = {
   due_date: string | null
 }
 
-export type Deliverable = { id: string; project_id: string; created_at: string; title: string; file_path: string | null; external_url: string | null; size_bytes: number | null }
+export type Deliverable = { id: string; project_id: string; created_at: string; title: string; file_path: string | null; external_url: string | null; size_bytes: number | null; duration_seconds: number | null }
 
 export const formatDate = (iso: string | null) => iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 

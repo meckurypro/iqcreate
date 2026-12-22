@@ -378,3 +378,17 @@
 .plan-new-price strong { font: 380 28px/1 var(--display); }
 .plan-new-price small { color: var(--muted); font-size: 13px; }
 .plan-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Post-production, set like end credits */
+.post-stage { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: start; }
+.post-note { margin: 22px 0 0; font-size: 15px; line-height: 1.65; color: var(--ink-2); max-width: 420px; }
+.credits { margin: 0; display: grid; gap: 0; }
+.credits > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 24px; padding: 20px 0; border-top: 1px solid var(--line-2); }
+.credits > div:last-child { border-bottom: 1px solid var(--line-2); }
+.credits dt { font-family: 'Courier Prime', 'Courier New', monospace; font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-ink); padding-top: 3px; }
+.credits dd { margin: 0; font-size: 16px; line-height: 1.65; color: var(--ink-2); }
+.services-post { padding-top: 0; }
+@media (max-width: 860px) {
+  .post-stage { grid-template-columns: 1fr; gap: 28px; }
+  .credits > div { grid-template-columns: 1fr; gap: 6px; padding: 16px 0; }
+}

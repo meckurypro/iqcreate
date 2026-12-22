@@ -301,3 +301,8 @@ fieldset.card legend + * { clear: both; }
   .adm-sample-fields { grid-template-columns: 1fr; }
   .player-frame { border-radius: 10px; }
 }
+.sample-len { position: absolute; bottom: 10px; right: 10px; padding: 4px 9px; border-radius: 999px; background: rgba(23, 18, 14, .6); color: #fff; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; backdrop-filter: blur(6px); }
+.film-total { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: 14px; line-height: 1.5; }
+.film-total strong { font-variant-numeric: tabular-nums; }
+.adm-sample-thumb { position: relative; }
+.adm-sample-len { position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 6px; background: rgba(0,0,0,.65); color: #fff; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
