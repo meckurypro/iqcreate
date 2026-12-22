@@ -35,7 +35,7 @@ export default function Layout() {
   const account = session
     ? <NavLink to="/dashboard" className="nav-link" onClick={close}>My projects</NavLink>
     : <NavLink to="/signin" className="nav-link" onClick={close}>Sign in</NavLink>
-  const cta = <Link className="nav-cta" to={session ? '/dashboard/new' : '/signup'} onClick={close}>Get a quote <ArrowRight size={15} /></Link>
+  const cta = <Link className="nav-cta" to={session ? '/dashboard/new' : '/signup'} onClick={close}>Start your film <ArrowRight size={15} /></Link>
 
   return <>
     <ScrollManager />

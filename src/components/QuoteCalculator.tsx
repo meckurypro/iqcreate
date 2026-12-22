@@ -63,7 +63,7 @@ export default function QuoteCalculator({ showPlans = false }: { showPlans?: boo
     {isPlan && <p className="calc-note">{months} months: {naira(q.total)} in total ({approxForeign(q.total, s)}).</p>}
     {q.minutes < s.min_billable_minutes && <p className="calc-note">The smallest order is {s.min_billable_minutes} minutes, so shorter videos are charged as {s.min_billable_minutes}.</p>}
     {source === 'idea' && <p className="calc-note">{writingUnknown ? 'We add the script writing fee after we read your idea.' : `Includes ${naira(q.writing ?? 0)} for writing the script from your idea.`}</p>}
-    <Link to={session ? '/dashboard/new' : '/signup'} className="button button-primary button-full">Get your quote <ArrowRight size={16} /></Link>
+    <Link to={session ? '/dashboard/new' : '/signup'} className="button button-dark button-full">Get your quote <ArrowRight size={16} /></Link>
     <p className="calc-foot">This is an estimate. We confirm the final price after reading what you send, before you pay anything.</p>
   </div>
 }

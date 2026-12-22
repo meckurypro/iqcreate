@@ -1,38 +1,74 @@
 // src/pages/Home.tsx
-import { useState } from 'react'
+// The landing page, art-directed like a film: a letterboxed opening shot, a reel to browse,
+// the process told as scenes, one rate, and a closing shot.
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, BadgeCheck, Check, ChevronDown, Clapperboard, CreditCard, Download, FileText, KeyRound, PenLine, Play, RefreshCcw, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Play } from 'lucide-react'
 import QuoteCalculator from '../components/QuoteCalculator'
-import { approxForeign, calculateQuote, naira, useConfig } from '../settings'
+import { approxForeign, naira, useConfig } from '../settings'
+import type { Sample } from '../settings'
 import { useAuth } from '../auth'
 import { whatsappLink } from '../lib'
-import { delay } from '../motion'
-import { SampleGallery } from '../components/Samples'
+import { delay, prefersReducedMotion } from '../motion'
+import { SamplePlayer, embedUrl } from '../components/Samples'
 
-const formats = ['Short films', 'Web series', 'Soap opera episodes', 'Music videos', 'Brand ads', 'Animated stories', 'YouTube shows', 'Documentaries', 'Wedding and family stories', 'Church and event films']
+const img = (id: string, w = 1800) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=72`
 
-function HeroVisual({ price, days, minutes }: { price: string; days: number; minutes: number }) {
-  return <div className="hv" aria-hidden="true">
-    <div className="hv-blob hv-blob-a" />
-    <div className="hv-blob hv-blob-b" />
-    <div className="hv-frame">
-      <img src="https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=1100&q=80" alt="" loading="eager" />
-      <div className="hv-frame-shade" />
-      <span className="hv-play"><Play size={20} fill="currentColor" /></span>
-      <div className="hv-progress"><span>Scene 4 of 9</span><div><i /></div></div>
+/** Opening-shot stills (free Unsplash photos) until the team uploads its own films. */
+const STILLS = [
+  { src: img('photo-1526735334552-daff0bd6d53f'), place: 'Lagos, golden hour' },
+  { src: img('photo-1606216794074-735e91aa2c92'), place: 'The wedding' },
+  { src: img('photo-1781127445118-8140677fdea1'), place: 'On set' },
+]
+
+/** Kinds of film we make, shown in the reel when there are no uploaded samples yet. */
+const GENRES = [
+  { title: 'Weddings and love stories', line: 'Your day, told like a feature film.', src: img('photo-1761211488163-67bc659a8180', 900) },
+  { title: 'Family tributes', line: 'For birthdays, anniversaries and remembrance.', src: img('photo-1652300353103-490b43ac8366', 900) },
+  { title: 'Short films and series', line: 'Drama, comedy and soap opera episodes.', src: img('photo-1526735334552-daff0bd6d53f', 900) },
+  { title: 'Ads and brand films', line: 'For your business, church or event.', src: img('photo-1781127445118-8140677fdea1', 900) },
+  { title: 'Music videos', line: 'Any shape of screen, from 9:16 to widescreen.', src: img('photo-1657206117480-46fb29e8374b', 900) },
+]
+
+const pad = (n: number) => String(Math.floor(n)).padStart(2, '0')
+
+/** A running timecode, like the one on a monitor during a take. */
+function Timecode() {
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (prefersReducedMotion()) return
+    const t0 = performance.now()
+    let raf = 0
+    const tick = (t: number) => {
+      const s = (t - t0) / 1000 + 12
+      if (ref.current) ref.current.textContent = `00:${pad(s / 60)}:${pad(s % 60)}:${pad((s * 24) % 24)}`
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return <span ref={ref} className="tc">00:00:12:00</span>
+}
+
+function OpeningShot({ loop }: { loop: Sample | null }) {
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    if (loop || prefersReducedMotion()) return
+    const id = window.setInterval(() => setI(n => (n + 1) % STILLS.length), 6500)
+    return () => window.clearInterval(id)
+  }, [loop])
+  return <div className="shot" aria-hidden="true">
+    {loop
+      ? <video className="shot-media on" src={loop.video_url} poster={loop.poster_url ?? undefined} autoPlay muted loop playsInline />
+      : STILLS.map((s, n) => <img key={s.src} className={n === i ? 'shot-media on' : 'shot-media'} src={s.src} alt="" loading={n === 0 ? 'eager' : 'lazy'} />)}
+    <div className="shot-grade" />
+    <div className="grain" />
+    <div className="shot-hud">
+      <span className="rec"><i />{loop ? loop.title : STILLS[i].place}</span>
+      <Timecode />
     </div>
-    <div className="hv-card hv-script">
-      <div className="hv-card-top"><PenLine size={15} /> Your idea</div>
-      <p className="hv-slug">A WEDDING DAY IN ENUGU</p>
-      <i style={{ width: '92%' }} /><i style={{ width: '76%' }} /><i style={{ width: '84%' }} /><i style={{ width: '58%' }} />
-    </div>
-    <div className="hv-card hv-quote">
-      <div className="hv-quote-row"><span>Your quote</span><span className="hv-ok"><Check size={12} /> Confirmed</span></div>
-      <strong>{price}</strong>
-      <small>{minutes} minutes · ready in about {days} days</small>
-      <span className="hv-approve">Approve and pay</span>
-    </div>
+    {!loop && <div className="shot-scenes">{STILLS.map((s, n) => <i key={s.src} className={n === i ? 'on' : ''} />)}</div>}
   </div>
 }
 
@@ -44,112 +80,158 @@ function Faq({ q, children }: { q: string; children: ReactNode }) {
   </div>
 }
 
+function Reel({ samples, start }: { samples: Sample[]; start: string }) {
+  const [open, setOpen] = useState<Sample | null>(null)
+  const track = useRef<HTMLDivElement>(null)
+  const nudge = (dir: number) => track.current?.scrollBy({ left: dir * track.current.clientWidth * 0.8, behavior: 'smooth' })
+  return <>
+    <div className="reel-track" ref={track}>
+      {samples.length > 0
+        ? samples.map((x, n) => <button key={x.id ?? n} type="button" className="reel-card" onClick={() => setOpen(x)} data-reveal style={delay(n * 80)} aria-label={`Play ${x.title}`}>
+          <div className="reel-frame">
+            {x.poster_url ? <img src={x.poster_url} alt="" loading="lazy" /> : !embedUrl(x.video_url) ? <video src={`${x.video_url}#t=0.5`} preload="metadata" muted playsInline /> : <div className="reel-blank" />}
+            <span className="reel-play"><Play size={16} fill="currentColor" /></span>
+            <span className="reel-no">{pad(n + 1)}</span>
+          </div>
+          <strong>{x.title}</strong>
+          <small>{[x.category, x.aspect_ratio].filter(Boolean).join(' · ')}</small>
+        </button>)
+        : GENRES.map((g, n) => <Link key={g.title} to={start} className="reel-card" data-reveal style={delay(n * 80)}>
+          <div className="reel-frame">
+            <img src={g.src} alt="" loading="lazy" />
+            <span className="reel-no">{pad(n + 1)}</span>
+          </div>
+          <strong>{g.title}</strong>
+          <small>{g.line}</small>
+        </Link>)}
+    </div>
+    <div className="container reel-nav">
+      <button type="button" onClick={() => nudge(-1)} aria-label="Scroll back"><ArrowLeft size={18} /></button>
+      <button type="button" onClick={() => nudge(1)} aria-label="Scroll forward"><ArrowRight size={18} /></button>
+    </div>
+    {open && <SamplePlayer sample={open} onClose={() => setOpen(null)} />}
+  </>
+}
+
 export default function Home() {
   const { config } = useConfig()
   const { session } = useAuth()
   const s = config.settings
   const samples = config.samples.filter(x => x.is_active)
+  const loop = samples.find(x => !embedUrl(x.video_url) && /\.(mp4|webm|mov)(\?|$)/i.test(x.video_url)) ?? null
   const start = session ? '/dashboard/new' : '/signup'
-  const first = calculateQuote({ minutes: s.block_minutes, source: 'client_script' }, config)
   const rounds = s.revisions_included === 1 ? 'one round' : `${s.revisions_included} rounds`
+  const firstDays = s.turnaround_base_days + s.turnaround_days_per_block
+  const foreign = approxForeign(s.block_price_naira, s).replace(/^≈\s*/, '').replace(' · ', ' or ')
 
-  const steps = [
-    { icon: FileText, title: 'Share your idea or script', text: 'Create an account, then describe your idea or paste your script. No script? We can write it for you. Tell us the look, the aspect ratio and anything else we should know.' },
-    { icon: BadgeCheck, title: 'Get your quote', text: 'You see an estimate straight away. We read what you sent, then confirm the length, the price in naira and the delivery date on your project page.' },
-    { icon: CreditCard, title: 'Approve and pay', text: 'Pay the full amount by card or bank transfer. Production starts once the payment clears.' },
-    { icon: Download, title: 'Download your film', text: `We upload the finished film to your project page. Watch it, ask for ${rounds} of changes if you need them, then download it.` },
+  const scenes = [
+    { title: 'Tell us the story', text: 'Paste a script, or describe your idea in a few lines: who it is about, how it should feel, and the shape of the screen. No script? We write it for you.' },
+    { title: 'See your price', text: 'An estimate appears as you type. We read what you sent, then confirm the length, the price in naira and the delivery date.' },
+    { title: 'Approve and pay', text: 'Pay in full by card or bank transfer, from Nigeria or abroad. Production starts once the payment clears.' },
+    { title: 'Premiere it', text: `Your film arrives in your dashboard. Watch it, ask for ${rounds} of changes if you need them, then download and share.` },
   ]
 
   return <>
-    <section className="hero2">
-      <div className="container hero2-grid">
-        <div className="hero2-copy">
-          <span className="hero2-pill" data-reveal style={delay(0)}><Clapperboard size={14} /> AI film studio · a PromptIQ company</span>
-          <h1 data-reveal style={delay(80)}>Tell us your story.<br /><em>We'll turn it into a film.</em></h1>
-          <p className="hero2-lead" data-reveal style={delay(160)}>Have a finished script, or only an idea? Send what you have. We can write the script for you, produce the film with AI, and you download it from your dashboard.</p>
-          <div className="hero2-actions" data-reveal style={delay(240)}>
-            <Link to={start} className="button button-primary button-big">Get a quote <ArrowRight size={17} /></Link>
-            <a href="#how" className="button button-ghost button-big">See how it works</a>
-          </div>
-          <div className="hero2-meta" data-reveal style={delay(320)}>
-            <span><Check size={15} /> From <strong>{naira(s.block_price_naira)}</strong> per {s.block_minutes} minutes <em>{approxForeign(s.block_price_naira, s)}</em></span>
-            <span><Check size={15} /> Nothing to pay until you approve your quote</span>
-          </div>
-        </div>
-        <div className="hero2-visual" data-reveal="scale" style={delay(200)}><HeroVisual price={naira(first.total)} days={first.days} minutes={s.block_minutes} /></div>
-      </div>
-      <div className="marquee" aria-label="What we make">
-        <div className="marquee-track">{[...formats, ...formats].map((f, i) => <span key={i} aria-hidden={i >= formats.length}>{f}</span>)}</div>
+    <section className="opening">
+      <OpeningShot loop={loop} />
+      <div className="opening-copy container">
+        <p className="slate" data-reveal style={delay(0)}>AI film studio<span>A PromptIQ company</span></p>
+        <h1 data-reveal style={delay(120)}>Tell us your story. <em>We'll turn it into a&nbsp;film.</em></h1>
       </div>
     </section>
 
-    <section className="home-section" id="how">
-      <div className="container">
-        <div className="section-head" data-reveal>
-          <span className="eyebrow">How it works</span>
-          <h2 className="home-h2">From script to finished film <em>in four steps</em></h2>
+    <section className="opening-foot">
+      <div className="container opening-foot-grid">
+        <p className="opening-lead" data-reveal style={delay(200)}>Bring a finished script or just an idea. We write, produce and deliver the film with AI, and you download it from your dashboard.</p>
+        <div className="opening-act" data-reveal style={delay(280)}>
+          <Link to={start} className="button button-primary button-big">Start your film <ArrowRight size={17} /></Link>
+          <a href="#reel" className="quiet-link">Browse the reel <ChevronDown size={16} /></a>
         </div>
-        <ol className="steps2">
-          {steps.map(({ icon: Icon, title, text }, i) => <li key={title} data-reveal style={delay(i * 90)}>
-            <div className="step-top"><span className="step-icon"><Icon size={20} /></span><span className="step-no">0{i + 1}</span></div>
-            <h3>{title}</h3>
-            <p>{text}</p>
+        <p className="opening-fine" data-reveal style={delay(340)}>From {naira(s.block_price_naira)} per {s.block_minutes} minutes, about {foreign}. You pay nothing until you approve your quote.</p>
+      </div>
+    </section>
+
+    <section className="act" id="reel">
+      <div className="container">
+        <header className="act-head" data-reveal>
+          <span className="act-no">01</span>
+          <div>
+            <h2 className="act-title">{samples.length ? 'Films we have made' : 'Stories we make'}</h2>
+            <p className="act-sub">{samples.length ? 'Tap a film to watch it. Each one started as a client\'s idea or script.' : 'Pick the kind of film you have in mind, and we take it from there.'}</p>
+          </div>
+        </header>
+      </div>
+      <Reel samples={samples} start={start} />
+      {samples.length > 6 && <div className="container"><Link to="/samples" className="text-link">See every sample <ArrowRight size={15} /></Link></div>}
+    </section>
+
+    <section className="act act-paper" id="how">
+      <div className="container">
+        <header className="act-head" data-reveal>
+          <span className="act-no">02</span>
+          <div>
+            <h2 className="act-title">From idea to premiere</h2>
+            <p className="act-sub">Four scenes. You only appear in the first and the last.</p>
+          </div>
+        </header>
+        <ol className="scenes">
+          {scenes.map((x, n) => <li key={x.title} data-reveal="cut" style={delay(n * 110)}>
+            <span className="scene-label">Scene {n + 1}</span>
+            <h3>{x.title}</h3>
+            <p>{x.text}</p>
           </li>)}
         </ol>
       </div>
     </section>
 
-    <section className="home-section home-warm" id="pricing">
-      <div className="container price-grid">
+    <section className="act act-glow" id="pricing">
+      <div className="container price-stage">
         <div data-reveal="left">
-          <span className="eyebrow">Pricing</span>
-          <h2 className="home-h2">One simple rate, <em>in naira</em></h2>
-          <div className="rate-cards">
-            <div className="rate-card2">
-              <span>From your script</span>
-              <strong>{naira(s.block_price_naira)}</strong>
-              <small>per {s.block_minutes} minutes of video · {approxForeign(s.block_price_naira, s)}</small>
-            </div>
-            {s.script_writing_price_per_block_naira !== null && <div className="rate-card2 rate-card2-alt">
-              <span><PenLine size={14} /> We write it from your idea</span>
-              <strong>+ {naira(s.script_writing_price_per_block_naira)}</strong>
-              <small>per {s.block_minutes} minutes · {approxForeign(s.script_writing_price_per_block_naira, s)}</small>
-            </div>}
-          </div>
-          <p className="price-copy">Minutes are counted across all your videos. Ten 6-minute episodes cost the same as one 60-minute film.</p>
-          <Link to="/pricing" className="text-link">Full pricing and monthly plans <ArrowRight size={15} /></Link>
+          <header className="act-head act-head-tight">
+            <span className="act-no">03</span>
+            <h2 className="act-title">One rate, in naira</h2>
+          </header>
+          <p className="big-rate"><strong>{naira(s.block_price_naira)}</strong><span>for every {s.block_minutes} minutes of film</span></p>
+          <p className="rate-foreign">About {foreign}, paid with any Visa or Mastercard.</p>
+          <ul className="rate-notes">
+            <li>Minutes count across all your videos, so ten 6-minute episodes cost the same as one 60-minute film.</li>
+            {s.script_writing_price_per_block_naira !== null && <li>No script yet? Writing adds {naira(s.script_writing_price_per_block_naira)} per {s.block_minutes} minutes.</li>}
+            <li>Your first {s.block_minutes} minutes are ready in about {firstDays} days.</li>
+          </ul>
+          <Link to="/pricing" className="text-link">Full pricing and monthly plans <ArrowUpRight size={15} /></Link>
         </div>
         <div data-reveal="right"><QuoteCalculator /></div>
       </div>
     </section>
 
-    {samples.length > 0 && <section className="home-section" id="samples">
+    <section className="act" id="expect">
       <div className="container">
-        <div className="section-head" data-reveal><span className="eyebrow">Samples</span><h2 className="home-h2">Films we have made</h2></div>
-        <SampleGallery samples={samples.slice(0, 6)} />
-        {samples.length > 6 && <Link to="/samples" className="text-link">See all samples <ArrowRight size={15} /></Link>}
-      </div>
-    </section>}
-
-    <section className="home-section" id="expect">
-      <div className="container">
-        <div className="section-head" data-reveal><span className="eyebrow">Before you order</span><h2 className="home-h2">What to expect</h2></div>
-        <div className="expect-grid2">
-          <div className="expect-card" data-reveal style={delay(0)}><span className="expect-icon"><PenLine size={18} /></span><h3>Your script may be adapted</h3><p>{s.adaptation_notice}</p></div>
-          <div className="expect-card" data-reveal style={delay(90)}><span className="expect-icon"><RefreshCcw size={18} /></span><h3>Changes after delivery</h3><p>{s.revisions_included === 0 ? 'Changes after delivery are quoted separately.' : `${rounds[0].toUpperCase()}${rounds.slice(1)} of changes is included. Bigger changes, like a new storyline, are quoted separately.`}</p></div>
-          <div className="expect-card" data-reveal style={delay(180)}><span className="expect-icon"><ShieldCheck size={18} /></span><h3>If we can't make it</h3><p>If we decide we can't produce your script after you pay, we refund you in full. Once production starts, you can cancel and get back the part of the work we haven't done.</p></div>
-          <div className="expect-card" data-reveal style={delay(270)}><span className="expect-icon"><KeyRound size={18} /></span><h3>You own the film</h3><p>When the project is paid in full, the finished film is yours to publish and sell. You must own or have permission for your script, music and any real people in it.</p></div>
-        </div>
+        <header className="act-head" data-reveal>
+          <span className="act-no">04</span>
+          <div><h2 className="act-title">Before you order</h2></div>
+        </header>
+        <dl className="terms">
+          <div data-reveal style={delay(0)}><dt>Your script may be adapted</dt><dd>{s.adaptation_notice}</dd></div>
+          <div data-reveal style={delay(80)}><dt>Changes after delivery</dt><dd>{s.revisions_included === 0 ? 'Changes after delivery are quoted separately.' : `${rounds[0].toUpperCase()}${rounds.slice(1)} of changes is included. Bigger changes, like a new storyline, are quoted separately.`}</dd></div>
+          <div data-reveal style={delay(160)}><dt>If we can't make it</dt><dd>If we decide we can't produce your script after you pay, we refund you in full. Once production starts, you can cancel and get back the part of the work we haven't done.</dd></div>
+          <div data-reveal style={delay(240)}><dt>You own the film</dt><dd>When the project is paid in full, the finished film is yours to publish and sell. You must own or have permission for your script, music and any real people in it.</dd></div>
+        </dl>
       </div>
     </section>
 
-    <section className="home-section home-soft" id="faq">
+    <section className="act act-paper" id="faq">
       <div className="container faq-wrap">
-        <div data-reveal="left"><span className="eyebrow">Questions</span><h2 className="home-h2">Frequently asked</h2><p className="price-copy">Something else? <a className="inline-link" href={whatsappLink()} target="_blank" rel="noreferrer">Ask us on WhatsApp</a>.</p></div>
+        <header className="act-head act-head-tight" data-reveal="left">
+          <span className="act-no">05</span>
+          <div>
+            <h2 className="act-title">Questions</h2>
+            <p className="act-sub">Something else? <a className="inline-link" href={whatsappLink()} target="_blank" rel="noreferrer">Ask us on WhatsApp</a>.</p>
+          </div>
+        </header>
         <div className="faq-list" data-reveal="right">
           <Faq q="I don't have a script. Can you still help?">Yes. Describe your idea in a few lines, who it's about and how it should feel, and we write the script for you.{s.script_writing_price_per_block_naira !== null && ` Writing costs ${naira(s.script_writing_price_per_block_naira)} per ${s.block_minutes} minutes on top of production.`}</Faq>
           <Faq q="Can I pay from outside Nigeria?">Yes. You pay in naira with a Visa or Mastercard issued anywhere, or by Nigerian bank transfer. Your bank converts the amount, so the pound and dollar figures we show are only a guide.</Faq>
-          <Faq q="How long does it take?">About {s.turnaround_base_days + s.turnaround_days_per_block} days for {s.block_minutes} minutes, plus about {s.turnaround_days_per_block} days for every extra {s.block_minutes} minutes. Your quote shows the exact date.</Faq>
+          <Faq q="How long does it take?">About {firstDays} days for {s.block_minutes} minutes, plus about {s.turnaround_days_per_block} days for every extra {s.block_minutes} minutes. Your quote shows the exact date.</Faq>
           <Faq q="Do I need to be technical?">No. If you can write or describe your story, we handle the rest. You don't need to learn any AI tools.</Faq>
           <Faq q="What can you make?">Short films, series and soap opera episodes, ads, music videos, animated stories and YouTube content. Any aspect ratio, including 9:16 for TikTok and Reels.</Faq>
           <Faq q="Will the film match my script exactly?">Mostly, yes. Sometimes AI can't produce a scene well, or a tool refuses some content. When that happens we may rewrite those parts so the story still flows, and we tell you what we changed.</Faq>
@@ -160,15 +242,16 @@ export default function Home() {
       </div>
     </section>
 
-    <section className="cta-band">
-      <div className="container">
-        <div className="cta-panel" data-reveal="scale">
-          <div>
-            <h2>Have a story to tell?</h2>
-            <p>Send your idea or script today and see your estimate straight away.</p>
-          </div>
-          <Link to={start} className="button button-primary button-big">Get a quote <ArrowRight size={17} /></Link>
-        </div>
+    <section className="closing">
+      <div className="closing-shot" aria-hidden="true">
+        <img src={img('photo-1606216794074-735e91aa2c92')} alt="" loading="lazy" />
+        <div className="shot-grade" />
+        <div className="grain" />
+      </div>
+      <div className="container closing-copy" data-reveal>
+        <h2>Have a story to tell?</h2>
+        <p>Send it today. You see your estimate before you pay anything.</p>
+        <Link to={start} className="button button-primary button-big">Start your film <ArrowRight size={17} /></Link>
       </div>
     </section>
   </>
