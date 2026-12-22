@@ -34,7 +34,7 @@
 .adm-btn-ghost{background:var(--surface);color:var(--ink);border-color:var(--line-2);align-self:flex-start}
 .adm-result{margin:16px 0 0;font-size:13px;color:var(--ink-2)}
 .adm-result strong{color:var(--gold2)}
-.adm-savebar{position:sticky;bottom:0;display:flex;justify-content:flex-end;align-items:center;gap:16px;background:rgba(251,247,241,.92);backdrop-filter:blur(8px);padding:14px 0;border-top:1px solid var(--line)}
+.adm-savebar{position:sticky;bottom:0;display:flex;justify-content:flex-end;align-items:center;gap:16px;background:rgba(255,248,249,.92);backdrop-filter:blur(8px);padding:14px 0;border-top:1px solid var(--line)}
 .adm-msg-ok{color:var(--green);font-size:12px}
 .adm-msg-error{color:var(--red);font-size:12px}
 .adm-empty{display:flex;gap:8px;align-items:center;justify-content:center;color:var(--muted);padding:40px 0;font-size:13px}

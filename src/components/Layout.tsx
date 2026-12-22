@@ -9,6 +9,7 @@ import { useScrolled, useScrollReveal } from '../motion'
 const links = [
   { to: '/#how', label: 'How it works' },
   { to: '/pricing', label: 'Pricing' },
+  { to: '/samples', label: 'Samples' },
   { to: '/#faq', label: 'FAQ' },
 ]
 
@@ -55,8 +56,8 @@ export default function Layout() {
     <main><Outlet /></main>
     <footer className="footer">
       <div className="container footer-top">
-        <div><Link to="/" className="brand footer-brand"><span className="brand-mark">IQ<span>.</span></span><span className="brand-name">CREATE</span></Link><p className="footer-line">Send us your script. We make the film.</p></div>
-        <div className="footer-links"><Link to="/pricing">Pricing</Link><Link to="/services">What we make</Link><Link to="/work">Visual direction</Link><Link to="/#faq">FAQ</Link><Link to="/signin">Sign in</Link><Link to="/signup">Create account</Link></div>
+        <div><Link to="/" className="brand footer-brand"><span className="brand-mark">IQ<span>.</span></span><span className="brand-name">CREATE</span></Link><p className="footer-line">Your story, made into a film.</p></div>
+        <div className="footer-links"><Link to="/pricing">Pricing</Link><Link to="/services">What we make</Link><Link to="/samples">Samples</Link><Link to="/#faq">FAQ</Link><Link to="/signin">Sign in</Link><Link to="/signup">Create account</Link></div>
         <div className="footer-contact"><span className="eyebrow">QUESTIONS?</span><a href={whatsappLink()} target="_blank" rel="noreferrer">Chat on WhatsApp</a><span>+234 816 246 5247</span></div>
       </div>
       <div className="container footer-bottom"><span>© {new Date().getFullYear()} IQ Create. A PromptIQ company.</span><div><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/admin" className="footer-admin">Team</Link></div></div>

@@ -5,7 +5,7 @@ import Layout from './components/Layout'
 import Home from './pages/Home'
 import Pricing from './pages/Pricing'
 import Services from './pages/Services'
-import Work from './pages/Work'
+import SamplesPage from './pages/SamplesPage'
 import AuthPage from './pages/AuthPage'
 import { Privacy, Terms } from './pages/Legal'
 import RequireAuth from './dashboard/RequireAuth'
@@ -15,6 +15,7 @@ const Dashboard = lazy(() => import('./dashboard/Dashboard'))
 const NewProject = lazy(() => import('./dashboard/NewProject'))
 const ProjectPage = lazy(() => import('./dashboard/ProjectPage'))
 const ResetPassword = lazy(() => import('./dashboard/ResetPassword'))
+const CheckEmail = lazy(() => import('./pages/CheckEmail'))
 const Admin = lazy(() => import('./pages/Admin'))
 
 const lazyPage = (el: React.ReactNode) => <Suspense fallback={null}>{el}</Suspense>
@@ -27,10 +28,12 @@ export default function App() {
       <Route index element={<Home />} />
       <Route path="pricing" element={<Pricing />} />
       <Route path="services" element={<Services />} />
-      <Route path="work" element={<Work />} />
+      <Route path="samples" element={<SamplesPage />} />
+      <Route path="work" element={<Navigate to="/samples" replace />} />
       <Route path="signin" element={<AuthPage mode="signin" />} />
       <Route path="signup" element={<AuthPage mode="signup" />} />
       <Route path="reset-password" element={lazyPage(<ResetPassword />)} />
+      <Route path="check-email" element={lazyPage(<CheckEmail />)} />
       <Route path="dashboard" element={privatePage(<Dashboard />)} />
       <Route path="dashboard/new" element={privatePage(<NewProject />)} />
       <Route path="dashboard/projects/:id" element={privatePage(<ProjectPage />)} />

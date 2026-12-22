@@ -169,7 +169,7 @@ export default function NewProject() {
 
           <label className="accept">
             <input type="checkbox" checked={accepted} onChange={e => setAccepted(e.target.checked)} />
-            <span><strong>I understand my script will be adapted.</strong> {s.adaptation_notice}</span>
+            <span><strong>I understand my script may be adapted.</strong> {s.adaptation_notice}</span>
           </label>
           {error && <div className="form-error">{error}</div>}
           <button className="button button-primary button-full button-big" disabled={busy || !ready}>{busy ? <><LoaderCircle className="spin" size={16} /> Sending…</> : 'Send for a quote'}</button>

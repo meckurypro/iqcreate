@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { LoaderCircle } from 'lucide-react'
 import { errorText, supabase } from '../lib'
 import { useAuth } from '../auth'
+import PasswordInput from '../components/PasswordInput'
 
 export default function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
   const { session, loading } = useAuth()
@@ -35,7 +36,7 @@ export default function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         })
         if (error) throw error
         if (data.session) navigate(next, { replace: true })
-        else setNotice(`We sent a confirmation link to ${form.email.trim()}. Open it to finish creating your account.`)
+        else navigate('/check-email', { replace: true, state: { email: form.email.trim() } })
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: form.email.trim(), password: form.password })
         if (error) throw error
@@ -64,7 +65,7 @@ export default function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
   return <section className="auth-section">
     <div className="auth-card">
       <h1>{mode === 'signup' ? 'Create your account' : 'Sign in'}</h1>
-      <p className="muted">{mode === 'signup' ? 'You need an account to send scripts, see quotes and download your films.' : 'Welcome back. Your projects are waiting.'}</p>
+      <p className="muted">{mode === 'signup' ? 'Create a free account to send your idea or script, see your quote and download your films.' : 'Welcome back. Your projects are waiting.'}</p>
       <form onSubmit={submit} className="form-stack">
         {mode === 'signup' && <>
           <label className="f"><span>Full name</span><input required value={form.full_name} onChange={e => set('full_name', e.target.value)} autoComplete="name" /></label>
@@ -74,7 +75,7 @@ export default function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
           </div>
         </>}
         <label className="f"><span>Email</span><input type="email" required value={form.email} onChange={e => set('email', e.target.value)} autoComplete="email" /></label>
-        <label className="f"><span>Password</span><input type="password" required minLength={8} value={form.password} onChange={e => set('password', e.target.value)} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} /></label>
+        <label className="f"><span>Password</span><PasswordInput required minLength={8} value={form.password} onChange={e => set('password', e.target.value)} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />{mode === 'signup' && <small>At least 8 characters.</small>}</label>
         {error && <div className="form-error">{error}</div>}
         {notice && <div className="form-ok">{notice}</div>}
         <button className="button button-primary button-full" disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : mode === 'signup' ? 'Create account' : 'Sign in'}</button>

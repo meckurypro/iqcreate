@@ -23,7 +23,7 @@ export type Settings = {
 }
 
 export type PlanDiscount = { id?: string; months: number; min_monthly_minutes: number; discount_percent: number; is_active: boolean }
-export type Sample = { id?: string; title: string; category: string; video_url: string; poster_url: string | null; sort_order: number; is_active: boolean }
+export type Sample = { id?: string; title: string; category: string; description: string; video_url: string; poster_url: string | null; video_path: string | null; poster_path: string | null; aspect_ratio: string; sort_order: number; is_active: boolean }
 
 export const defaultSettings: Settings = {
   block_minutes: 15,
@@ -40,7 +40,7 @@ export const defaultSettings: Settings = {
   revisions_included: 1,
   approx_ngn_per_gbp: 1860,
   approx_ngn_per_usd: 1400,
-  adaptation_notice: 'We adapt every script for continuity and for what AI can produce well. Some scenes may be changed, shortened or replaced, so the finished film will not match your script word for word.',
+  adaptation_notice: "We may adapt parts of your script for continuity, or where AI can't produce a scene well. If we do, we'll tell you what changed, so the finished film may not match your script word for word.",
 }
 
 export const defaultDiscounts: PlanDiscount[] = [
@@ -86,7 +86,7 @@ export async function fetchConfig(): Promise<SiteConfig> {
   return {
     settings: toSettings(s.data),
     discounts: (d.data ?? []).map(r => ({ id: r.id, months: Number(r.months), min_monthly_minutes: Number(r.min_monthly_minutes), discount_percent: Number(r.discount_percent), is_active: Boolean(r.is_active) })),
-    samples: (sm.data ?? []).map(r => ({ id: r.id, title: r.title, category: r.category ?? '', video_url: r.video_url, poster_url: r.poster_url, sort_order: Number(r.sort_order), is_active: Boolean(r.is_active) })),
+    samples: (sm.data ?? []).map(r => ({ id: r.id, title: r.title, category: r.category ?? '', description: r.description ?? '', video_url: r.video_url, poster_url: r.poster_url, video_path: r.video_path ?? null, poster_path: r.poster_path ?? null, aspect_ratio: r.aspect_ratio ?? '16:9', sort_order: Number(r.sort_order), is_active: Boolean(r.is_active) })),
   }
 }
 

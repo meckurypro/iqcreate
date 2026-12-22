@@ -8,7 +8,7 @@ import { calculateQuote, deliveryDays, minutesLabel, naira, useConfig } from '..
 type Profile = { id: string; full_name: string; phone: string; country: string; company: string; email: string }
 const filters: (ProjectStatus | 'all')[] = ['all', 'in_review', 'quoted', 'paid', 'in_production', 'delivered', 'cancelled']
 
-export default function Requests() {
+export default function Requests({ canQuote = true }: { canQuote?: boolean }) {
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [profiles, setProfiles] = useState<Record<string, Profile>>({})
   const [filter, setFilter] = useState<ProjectStatus | 'all'>('in_review')
@@ -29,7 +29,7 @@ export default function Requests() {
   useEffect(() => { void load() }, [load])
 
   const open = projects?.find(p => p.id === openId)
-  if (open) return <RequestDetail project={open} profile={profiles[open.client_id]} onBack={() => setOpenId(null)} onChange={load} />
+  if (open) return <RequestDetail project={open} profile={profiles[open.client_id]} canQuote={canQuote} onBack={() => setOpenId(null)} onChange={load} />
 
   const shown = (projects ?? []).filter(p => filter === 'all' || p.status === filter)
   const count = (st: ProjectStatus) => (projects ?? []).filter(p => p.status === st).length
@@ -49,7 +49,7 @@ export default function Requests() {
   </div>
 }
 
-function RequestDetail({ project: p, profile, onBack, onChange }: { project: Project; profile?: Profile; onBack: () => void; onChange: () => Promise<void> }) {
+function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { project: Project; profile?: Profile; canQuote: boolean; onBack: () => void; onChange: () => Promise<void> }) {
   const { config } = useConfig()
   const s = config.settings
   const isPlan = p.order_type === 'plan'
@@ -156,7 +156,8 @@ function RequestDetail({ project: p, profile, onBack, onChange }: { project: Pro
 
     <div className="adm-card">
       <h2>Quote</h2>
-      {paid ? <p className="adm-muted">Paid {formatDate(p.paid_at)}: {naira(p.paid_amount_naira ?? 0)}. The quote can no longer change.</p> : <>
+      {paid ? <p className="adm-muted">Paid {formatDate(p.paid_at)}: {naira(p.paid_amount_naira ?? 0)}. The quote can no longer change.</p>
+        : !canQuote ? <p className="adm-muted">{p.quote_naira !== null ? `Quoted ${naira(p.quote_naira)}, ${p.quote_days ?? '—'} days.` : 'No quote yet.'} Only an admin can send or change quotes.</p> : <>
         <div className="adm-grid">
           <label className="adm-field"><span>{isPlan ? 'Minutes per month' : 'Final length (minutes)'}</span><input type="number" min={0} step="0.5" value={minutes} onChange={e => setMinutes(e.target.value)} /></label>
           <label className="adm-field"><span>Price (₦){isPlan ? ' for the whole plan' : ''}</span><input type="number" min={0} value={price} onChange={e => setPrice(e.target.value)} placeholder={String(suggested.total)} /><small>Formula: {naira(suggested.total)}{suggested.writing === null ? ' + writing fee (not set)' : ''}</small></label>

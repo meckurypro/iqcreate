@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { LoaderCircle, Plus, Trash2 } from 'lucide-react'
 import { errorText, supabase } from '../lib'
 import { calculateQuote, clearConfigCache, defaultSettings, fetchConfig, naira } from '../settings'
-import type { PlanDiscount, Sample, Settings } from '../settings'
+import type { PlanDiscount, Settings } from '../settings'
 
 type NumKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings]
 const numberFields: { key: NumKey; label: string; hint?: string }[] = [
@@ -24,14 +24,12 @@ export default function SettingsEditor() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const [discounts, setDiscounts] = useState<PlanDiscount[]>([])
   const [removedDiscounts, setRemovedDiscounts] = useState<string[]>([])
-  const [samples, setSamples] = useState<Sample[]>([])
-  const [removedSamples, setRemovedSamples] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
 
   useEffect(() => {
-    fetchConfig().then(c => { setSettings(c.settings); setDiscounts(c.discounts); setSamples(c.samples) })
+    fetchConfig().then(c => { setSettings(c.settings); setDiscounts(c.discounts) })
       .catch(e => { setErr(`Could not load settings: ${errorText(e)}. Has the database setup file been run?`); setSettings(defaultSettings) })
   }, [])
 
@@ -52,16 +50,10 @@ export default function SettingsEditor() {
         const r = d.id ? await supabase.from('iq_create_plan_discounts').update(row).eq('id', d.id) : await supabase.from('iq_create_plan_discounts').insert(row)
         if (r.error) throw r.error
       }
-      for (const id of removedSamples) { const r = await supabase.from('iq_create_samples').delete().eq('id', id); if (r.error) throw r.error }
-      for (const [i, sm] of samples.entries()) {
-        const row = { title: sm.title, category: sm.category, video_url: sm.video_url, poster_url: sm.poster_url || null, sort_order: (i + 1) * 10, is_active: sm.is_active }
-        const r = sm.id ? await supabase.from('iq_create_samples').update(row).eq('id', sm.id) : await supabase.from('iq_create_samples').insert(row)
-        if (r.error) throw r.error
-      }
       clearConfigCache()
       const fresh = await fetchConfig()
-      setSettings(fresh.settings); setDiscounts(fresh.discounts); setSamples(fresh.samples)
-      setRemovedDiscounts([]); setRemovedSamples([])
+      setSettings(fresh.settings); setDiscounts(fresh.discounts)
+      setRemovedDiscounts([])
       setMsg('Saved. The website uses the new values now.')
     } catch (e) { setErr(errorText(e)) } finally { setBusy(false) }
   }
@@ -90,19 +82,6 @@ export default function SettingsEditor() {
         <div className="adm-row-actions"><label className="adm-toggle"><input type="checkbox" checked={d.is_active} onChange={e => setDiscounts(discounts.map((x, j) => j === i ? { ...x, is_active: e.target.checked } : x))} /> On</label><button type="button" aria-label="Remove" onClick={() => { if (d.id) setRemovedDiscounts([...removedDiscounts, d.id]); setDiscounts(discounts.filter((_, j) => j !== i)) }}><Trash2 size={14} /></button></div>
       </div>)}
       <button type="button" className="adm-btn adm-btn-ghost" onClick={() => setDiscounts([...discounts, { months: 3, min_monthly_minutes: 30, discount_percent: 10, is_active: true }])}><Plus size={14} /> Add discount</button>
-    </div>
-
-    <div className="adm-card">
-      <h2>Sample films on the home page</h2>
-      <p className="adm-muted">Use a YouTube, Vimeo or Drive link. The samples section is hidden until you add one.</p>
-      {samples.map((sm, i) => <div key={sm.id ?? `s${i}`} className="adm-sample-row">
-        <input value={sm.title} placeholder="Title" onChange={e => setSamples(samples.map((x, j) => j === i ? { ...x, title: e.target.value } : x))} />
-        <input value={sm.category} placeholder="Type, e.g. Short film" onChange={e => setSamples(samples.map((x, j) => j === i ? { ...x, category: e.target.value } : x))} />
-        <input value={sm.video_url} placeholder="https://video link" onChange={e => setSamples(samples.map((x, j) => j === i ? { ...x, video_url: e.target.value } : x))} />
-        <input value={sm.poster_url ?? ''} placeholder="https://thumbnail image (optional)" onChange={e => setSamples(samples.map((x, j) => j === i ? { ...x, poster_url: e.target.value } : x))} />
-        <div className="adm-row-actions"><label className="adm-toggle"><input type="checkbox" checked={sm.is_active} onChange={e => setSamples(samples.map((x, j) => j === i ? { ...x, is_active: e.target.checked } : x))} /> Show</label><button type="button" aria-label="Remove" onClick={() => { if (sm.id) setRemovedSamples([...removedSamples, sm.id]); setSamples(samples.filter((_, j) => j !== i)) }}><Trash2 size={14} /></button></div>
-      </div>)}
-      <button type="button" className="adm-btn adm-btn-ghost" onClick={() => setSamples([...samples, { title: '', category: '', video_url: '', poster_url: null, sort_order: 0, is_active: true }])}><Plus size={14} /> Add sample</button>
     </div>
 
     <div className="adm-savebar">

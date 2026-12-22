@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { errorText, supabase } from '../lib'
 import { useAuth } from '../auth'
+import PasswordInput from '../components/PasswordInput'
 
 export default function ResetPassword() {
   const { session, loading } = useAuth()
@@ -20,7 +21,7 @@ export default function ResetPassword() {
     <h1>Choose a new password</h1>
     {!loading && !session ? <p className="muted">This reset link has expired. Go to Sign in and tap Forgot password again.</p>
       : <form className="form-stack" onSubmit={submit}>
-        <label className="f"><span>New password</span><input type="password" minLength={8} required value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" /></label>
+        <label className="f"><span>New password</span><PasswordInput minLength={8} required value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" /></label>
         {error && <div className="form-error">{error}</div>}
         <button className="button button-primary button-full">Save password</button>
       </form>}

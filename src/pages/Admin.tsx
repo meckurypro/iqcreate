@@ -4,13 +4,16 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, LoaderCircle, LogOut } from 'lucide-react'
 import '../admin/admin.css'
+import PasswordInput from '../components/PasswordInput'
 import { useAdmin } from '../admin/useAdmin'
 import Requests from '../admin/Requests'
 import SettingsEditor from '../admin/SettingsEditor'
+import SamplesEditor from '../admin/SamplesEditor'
+import Team from '../admin/Team'
 
 export default function Admin() {
   const admin = useAdmin()
-  const [tab, setTab] = useState<'requests' | 'settings'>('requests')
+  const [tab, setTab] = useState<'requests' | 'settings' | 'samples' | 'team'>('requests')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -50,7 +53,7 @@ export default function Admin() {
       <h1>Admin sign in</h1>
       <p className="adm-muted">For the IQ Create team only.</p>
       <label className="adm-field"><span>Email</span><input type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)}/></label>
-      <label className="adm-field"><span>Password</span><input type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}/></label>
+      <label className="adm-field"><span>Password</span><PasswordInput required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}/></label>
       {error && <div className="adm-msg-error">{error}</div>}
       <button className="adm-btn" type="submit" disabled={busy}>{busy ? <><LoaderCircle className="spin" size={15}/> Signing in…</> : 'Sign in'}</button>
       <button className="adm-btn adm-btn-ghost" type="button" onClick={async () => setError(await admin.signInWithGoogle())}>Continue with Google</button>
@@ -58,14 +61,26 @@ export default function Admin() {
 
   if (admin.status === 'denied') return <div className="adm-page">{header}<div className="adm-narrow adm-card"><h1>No admin access</h1><p className="adm-muted">{admin.email} is signed in, but it is not on the IQ Create team list.</p></div></div>
 
+  const role = admin.role ?? 'staff'
+  const isAdmin = role === 'superadmin' || role === 'admin'
+  const tabs: { id: typeof tab; label: string; show: boolean }[] = [
+    { id: 'requests', label: 'Requests', show: true },
+    { id: 'samples', label: 'Samples', show: isAdmin },
+    { id: 'settings', label: 'Prices', show: isAdmin },
+    { id: 'team', label: 'Team', show: role === 'superadmin' },
+  ]
+  const current = tabs.find(t => t.id === tab && t.show) ? tab : 'requests'
+
   return <div className="adm-page">{header}
     <main className="adm-main">
-      <h1>IQ Create admin</h1>
+      <div className="adm-title"><h1>IQ Create admin</h1><span className={`adm-role adm-role-${role}`}>{role}</span></div>
       <nav className="adm-tabs" aria-label="Admin sections">
-        <button type="button" className={tab === 'requests' ? 'on' : ''} onClick={() => setTab('requests')}>Requests</button>
-        <button type="button" className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}>Prices and samples</button>
+        {tabs.filter(t => t.show).map(t => <button key={t.id} type="button" className={current === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>{t.label}</button>)}
       </nav>
-      {tab === 'requests' ? <Requests/> : <SettingsEditor/>}
+      {current === 'requests' && <Requests canQuote={isAdmin} />}
+      {current === 'samples' && <SamplesEditor />}
+      {current === 'settings' && <SettingsEditor />}
+      {current === 'team' && <Team />}
     </main>
   </div>
 }
