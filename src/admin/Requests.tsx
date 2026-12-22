@@ -7,6 +7,7 @@ import { deliveryDays, minutesLabel, naira, quoteOrder, useConfig } from '../set
 import type { VideoPlan } from '../settings'
 import PlanEditor from '../components/PlanEditor'
 import FilmTotal from '../components/FilmTotal'
+import { ClientFilesAdmin } from '../components/ClientFiles'
 import { clockLength, videoDuration } from '../videoLength'
 
 type Profile = { id: string; full_name: string; phone: string; country: string; company: string; email: string }
@@ -208,6 +209,8 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
         {p.status === 'delivered' && <button type="button" className="adm-btn adm-btn-ghost" disabled={!!busy} onClick={() => void run('reopen', () => update({ status: 'in_production' }), 'Moved back to in production.')}>Move back to in production</button>}
       </div>
     </div>}
+
+    <ClientFilesAdmin projectId={p.id} />
 
     <div className="adm-card">
       <h2>Finished film</h2>

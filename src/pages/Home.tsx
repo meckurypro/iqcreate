@@ -184,7 +184,7 @@ export default function Home() {
 
     <section className="opening-foot">
       <div className="container opening-foot-grid">
-        <p className="opening-lead" data-reveal style={delay(200)}>Bring a finished script or just an idea. We write the script if you need one, make the film with AI, then edit, colour grade and mix the sound. You download it from your dashboard.</p>
+        <p className="opening-lead" data-reveal style={delay(200)}>Bring a finished script or just an idea. We write the script if you need one, make the film with AI, then edit, colour grade, add the voice-over and mix the sound. You download it from your dashboard.</p>
         <div className="opening-act" data-reveal style={delay(280)}>
           <Link to={start} className="button button-primary button-big">Start your film <ArrowRight size={17} /></Link>
           <a href="#reel" className="quiet-link">Browse the reel <ChevronDown size={16} /></a>
@@ -291,7 +291,8 @@ export default function Home() {
         </header>
         <div className="faq-list" data-reveal="right">
           <Faq q="I don't have a script. Can you still help?">Yes. Describe your idea in a few lines, who it's about and how it should feel, and we write the script for you.{s.writing_percent !== null && ` Writing adds ${s.writing_percent}% to the production price, and at least ${naira(s.writing_min_naira)}.`}</Faq>
-          <Faq q="Is editing included?">Yes. Editing, colour grading, visual effects, sound design and music are part of every order, and your quote already includes them. Subtitles are free too if you ask for them when you order.</Faq>
+          <Faq q="Is editing included?">Yes. Editing, colour grading, visual effects, voice-over, sound design and music are part of every order, and your quote already includes them. Subtitles are free too if you ask for them when you order.</Faq>
+          <Faq q="Can I use my own voice-over or music?">Yes. After you pay, upload your own recording or a track you have the rights to on your project page, and add a note on how to use it. If you don't, we handle both for you.</Faq>
           <Faq q="Can I pay from outside Nigeria?">Yes. You pay in naira with a Visa or Mastercard issued anywhere, or by Nigerian bank transfer. Your bank converts the amount, so the pound and dollar figures we show are only a guide.</Faq>
           <Faq q="How long does it take?">{firstDays} days for anything up to {s.turnaround_base_minutes} minutes, from a 30-second ad to a 15-minute episode. Each extra {s.turnaround_step_minutes} minutes adds {extraDay}, so 30 minutes takes {calculateQuote({ minutes: 30, source: 'client_script' }, config).days} days. Your quote shows the exact date.</Faq>
           <Faq q="Do I need to be technical?">No. If you can write or describe your story, we handle the rest. You don't need to learn any AI tools.</Faq>

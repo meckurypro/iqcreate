@@ -1,8 +1,10 @@
 // Reads how long a video runs, in the browser, without uploading anything.
 
-/** Seconds a video file or address runs for, or null if the browser can't tell. */
+const MEDIA = /\.(mp4|mov|m4v|webm|mkv|avi|mp3|wav|m4a|aac|ogg|oga|flac|opus)$/i
+
+/** Seconds a video or audio file (or its address) runs for, or null if the browser can't tell. */
 export function videoDuration(source: File | string, timeoutMs = 20000): Promise<number | null> {
-  if (typeof source !== 'string' && !source.type.startsWith('video/') && !/\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(source.name)) return Promise.resolve(null)
+  if (typeof source !== 'string' && !/^(video|audio)\//.test(source.type) && !MEDIA.test(source.name)) return Promise.resolve(null)
   return new Promise(resolve => {
     const url = typeof source === 'string' ? source : URL.createObjectURL(source)
     const v = document.createElement('video')

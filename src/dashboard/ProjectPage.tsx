@@ -9,6 +9,7 @@ import type { VideoPlan } from '../settings'
 import PlanEditor from '../components/PlanEditor'
 import StatusBadge from './StatusBadge'
 import FilmTotal from '../components/FilmTotal'
+import { ClientFilesCard } from '../components/ClientFiles'
 import { clockLength } from '../videoLength'
 
 const flow: ProjectStatus[] = ['in_review', 'quoted', 'paid', 'in_production', 'delivered']
@@ -172,6 +173,8 @@ export default function ProjectPage() {
             <FilmTotal files={files} quoted={p.quote_minutes ?? p.estimate_minutes} />
             {p.status === 'delivered' && <p className="muted">Want changes? {s.revisions_included > 0 ? `${s.revisions_included === 1 ? 'One round is' : `${s.revisions_included} rounds are`} included. ` : ''}<a className="inline-link" href={whatsappLink(`Hello IQ Create. I'd like changes to my project "${p.title}".`)} target="_blank" rel="noreferrer">Tell us on WhatsApp</a>.</p>}
           </div>}
+
+          {p.paid_at && <ClientFilesCard projectId={p.id} locked={p.status === 'delivered'} />}
 
           {p.status === 'in_review' && <div className="card">
             <span className="eyebrow">YOUR ESTIMATE</span>

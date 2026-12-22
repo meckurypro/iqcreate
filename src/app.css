@@ -306,3 +306,12 @@ fieldset.card legend + * { clear: both; }
 .film-total strong { font-variant-numeric: tabular-nums; }
 .adm-sample-thumb { position: relative; }
 .adm-sample-len { position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 6px; background: rgba(0,0,0,.65); color: #fff; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.file-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.icon-button { background: none; border: 1px solid var(--line-2); border-radius: 999px; width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); cursor: pointer; }
+.icon-button:hover { color: var(--ink); border-color: var(--ink); }
+.file-list li span small + small { margin-top: 2px; font-style: italic; }
+.seg button svg { vertical-align: -2px; }
+.adm-client-files { margin: 4px 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.adm-client-files h3 { margin: 0 0 6px; font-size: 14px; }
+.adm-client-files .adm-files { margin: 0; }
+.adm-client-files .adm-files li:last-child { border-bottom: 0; }
