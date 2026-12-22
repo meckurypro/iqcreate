@@ -4,7 +4,9 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, CheckCircle2, Download, ExternalLink, LoaderCircle } from 'lucide-react'
 import { errorText, formatDate, paystack, signedUrl, statusLabel, supabase, whatsappLink } from '../lib'
 import type { Deliverable, Project, ProjectStatus } from '../lib'
-import { approxForeign, minutesLabel, naira, useConfig } from '../settings'
+import { approxForeign, dayDate, minutesLabel, naira, quoteOrder, timingLabel, useConfig } from '../settings'
+import type { VideoPlan } from '../settings'
+import PlanEditor from '../components/PlanEditor'
 import StatusBadge from './StatusBadge'
 
 const flow: ProjectStatus[] = ['in_review', 'quoted', 'paid', 'in_production', 'delivered']
@@ -21,6 +23,9 @@ export default function ProjectPage() {
   const [payBusy, setPayBusy] = useState(false)
   const [payMsg, setPayMsg] = useState('')
   const verifying = useRef(false)
+  const [draft, setDraft] = useState<VideoPlan[] | null>(null)
+  const [planBusy, setPlanBusy] = useState(false)
+  const [planMsg, setPlanMsg] = useState('')
   const justSent = Boolean((location.state as { justSent?: boolean } | null)?.justSent)
 
   const load = useCallback(async () => {
@@ -60,6 +65,17 @@ export default function ProjectPage() {
     }
   }
 
+  async function savePlan() {
+    if (!supabase || !project || !draft) return
+    setPlanBusy(true); setPlanMsg(''); setError('')
+    try {
+      const { data, error } = await supabase.rpc('iq_create_change_plan', { p_project: project.id, p_plan: draft })
+      if (error) throw error
+      setDraft(null); setPlanMsg(`Plan updated. Your new price is ${naira(Number(data))}.`)
+      await load()
+    } catch (err) { setError(errorText(err)) } finally { setPlanBusy(false) }
+  }
+
   async function cancel() {
     if (!supabase || !project || !window.confirm('Cancel this project? You can start a new one any time.')) return
     const { error } = await supabase.from('iq_create_projects').update({ status: 'cancelled' }).eq('id', project.id)
@@ -84,6 +100,17 @@ export default function ProjectPage() {
   const p = project
   const stepIndex = flow.indexOf(p.status)
   const amount = p.quote_naira ?? 0
+  const plan: VideoPlan[] = (p.quote_plan ?? []).map(v => ({ minutes: Number(v.minutes), days: Number(v.days) }))
+  const canEdit = p.status === 'quoted' && !p.paid_at && plan.length > 0 && p.team_plan !== null && p.team_quote_naira !== null
+  const cfg = { settings: s }
+  const planQuote = plan.length ? quoteOrder({ videos: plan, source: p.script_source }, cfg) : null
+  const teamQuote = p.team_plan?.length ? quoteOrder({ videos: p.team_plan.map(v => ({ minutes: Number(v.minutes), days: Number(v.days) })), source: p.script_source }, cfg) : null
+  const teamMinutes = teamQuote?.minutes ?? 0
+  // Same as the server: the formula price for the new plan, scaled by any change the team made to the formula price.
+  const factor = teamQuote && teamQuote.total > 0 && p.team_quote_naira ? p.team_quote_naira / teamQuote.total : 1
+  const draftQuote = draft ? quoteOrder({ videos: draft, source: p.script_source }, cfg) : null
+  const draftPrice = draftQuote ? Math.round(draftQuote.total * factor / 100) * 100 : amount
+  const draftTooShort = Boolean(draftQuote && draftQuote.minutes < teamMinutes - 0.01)
 
   return <section className="dash">
     <div className="container">
@@ -106,13 +133,29 @@ export default function ProjectPage() {
           {p.status === 'quoted' && p.quote_naira !== null && <div className="card quote-card">
             <span className="eyebrow">YOUR QUOTE</span>
             <div className="quote-figures">
-              <div><span>Length</span><strong>{p.quote_minutes ? (p.order_type === 'plan' ? `${minutesLabel(Number(p.quote_minutes))} a month` : minutesLabel(Number(p.quote_minutes))) : '—'}</strong></div>
-              <div><span>Ready in</span><strong>{p.quote_days ?? '—'} days after payment</strong></div>
+              <div><span>Length</span><strong>{p.quote_minutes ? minutesLabel(Number(p.quote_minutes)) : '—'}{plan.length > 1 ? `, ${plan.length} videos` : ''}</strong></div>
+              <div><span>{plan.length > 1 ? 'Last video' : 'Ready in'}</span><strong>{p.quote_days ?? '—'} days after payment</strong></div>
               <div><span>Price</span><strong>{naira(amount)}</strong><small>{approxForeign(amount, s)}</small></div>
             </div>
             {p.quote_note && <p className="quote-note">{p.quote_note}</p>}
-            <button type="button" className="button button-primary button-big" onClick={pay} disabled={payBusy}>{payBusy ? <><LoaderCircle className="spin" size={16} /> Opening Paystack…</> : `Approve and pay ${naira(amount)}`}</button>
-            <p className="calc-foot">Secure payment by Paystack. Cards from any country are charged in naira; your bank converts it.</p>
+            {canEdit && !draft && <div className="plan-summary">
+              <span className="plan-summary-head">{p.client_changed_plan ? 'Your plan' : 'Our suggested plan'}</span>
+              {(p.quote_plan ?? []).map((v, i) => { const qv = planQuote?.videos[i]; return <div key={i} className="plan-line"><span>{plan.length > 1 ? `Video ${i + 1}` : 'Your film'}: {minutesLabel(Number(v.minutes))}</span><span>day {v.days} · {dayDate(Number(v.days))}{qv ? <> · <span className={qv.percent > 0.5 ? 'tag tag-rush' : qv.percent < -0.5 ? 'tag tag-save' : 'tag'}>{timingLabel(qv.percent)}</span></> : null}</span></div> })}
+              <button type="button" className="quiet-link" onClick={() => { setDraft(plan); setPlanMsg('') }}>Change the dates or lengths</button>
+            </div>}
+            {canEdit && draft && <div className="plan-summary">
+              <span className="plan-summary-head">Change your plan</span>
+              <PlanEditor plan={draft} onChange={setDraft} source={p.script_source} settings={s} minTotal={teamMinutes} />
+              <div className="plan-new-price"><span>New price</span><strong>{naira(draftPrice)}</strong><small>{draftPrice !== amount ? `${draftPrice > amount ? '+' : '−'}${naira(Math.abs(draftPrice - amount))} from now` : 'Same as now'}</small></div>
+              {draftTooShort && <div className="form-error">Your script needs at least {minutesLabel(teamMinutes)} in total.</div>}
+              <div className="plan-actions">
+                <button type="button" className="button button-dark" disabled={planBusy || draftTooShort} onClick={() => void savePlan()}>{planBusy ? <><LoaderCircle className="spin" size={16} /> Saving…</> : 'Use this plan'}</button>
+                <button type="button" className="button button-ghost" onClick={() => setDraft(null)}>Keep the current plan</button>
+              </div>
+            </div>}
+            {planMsg && <div className="form-ok">{planMsg}</div>}
+            <button type="button" className="button button-primary button-big" onClick={pay} disabled={payBusy || Boolean(draft)}>{payBusy ? <><LoaderCircle className="spin" size={16} /> Opening Paystack…</> : `Approve and pay ${naira(amount)}`}</button>
+            <p className="calc-foot">{draft ? 'Save or drop your changes first. ' : ''}Secure payment by Paystack. Cards from any country are charged in naira; your bank converts it.</p>
           </div>}
 
           {(p.status === 'paid' || p.status === 'in_production') && <div className="card">

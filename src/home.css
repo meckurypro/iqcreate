@@ -356,3 +356,25 @@
   .video-row { grid-template-columns: 1fr 1fr; }
   .video-row small { grid-column: 1 / -1; justify-self: start; }
 }
+
+/* ---------- Quote plans (team quote and client review) ---------- */
+.plan-editor { display: grid; gap: 8px; margin: 10px 0 6px; }
+.plan-quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+.plan-quick button { border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .2s, background .2s; }
+.plan-quick button:hover { border-color: var(--accent); background: var(--accent-soft); }
+.plan-remove { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px; display: inline-grid; place-items: center; }
+.plan-remove:hover { color: var(--red); }
+.plan-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); }
+.plan-add { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed var(--line-2); background: transparent; border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 13px; color: var(--ink); cursor: pointer; }
+.plan-add:hover { border-color: var(--accent); }
+.plan-summary { display: grid; gap: 8px; padding: 16px; margin: 14px 0; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.plan-summary-head { font: 700 11px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--accent-ink); }
+.plan-line { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.plan-line:last-of-type { border-bottom: 0; }
+.plan-line > span:last-child { color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+.plan-summary .quiet-link { justify-self: start; background: none; border: 0; border-bottom: 1px solid var(--line-2); cursor: pointer; font: inherit; font-weight: 700; font-size: 14px; }
+.plan-new-price { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--surface); }
+.plan-new-price span { font-size: 13px; color: var(--muted); font-weight: 600; }
+.plan-new-price strong { font: 380 28px/1 var(--display); }
+.plan-new-price small { color: var(--muted); font-size: 13px; }
+.plan-actions { display: flex; gap: 10px; flex-wrap: wrap; }

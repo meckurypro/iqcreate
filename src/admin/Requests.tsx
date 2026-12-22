@@ -3,7 +3,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, ExternalLink, LoaderCircle, Trash2, Upload } from 'lucide-react'
 import { errorText, formatDate, signedUrl, statusLabel, supabase } from '../lib'
 import type { Deliverable, Project, ProjectStatus } from '../lib'
-import { calculateQuote, deliveryDays, minutesLabel, naira, quoteOrder, timingLabel, useConfig } from '../settings'
+import { deliveryDays, minutesLabel, naira, quoteOrder, useConfig } from '../settings'
+import type { VideoPlan } from '../settings'
+import PlanEditor from '../components/PlanEditor'
 
 type Profile = { id: string; full_name: string; phone: string; country: string; company: string; email: string }
 const filters: (ProjectStatus | 'all')[] = ['all', 'in_review', 'quoted', 'paid', 'in_production', 'delivered', 'cancelled']
@@ -53,14 +55,11 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
   const { config } = useConfig()
   const s = config.settings
   const isPlan = p.order_type === 'plan'
-  const startMinutes = Number(p.quote_minutes ?? p.estimate_minutes ?? 0)
-  const [minutes, setMinutes] = useState(String(startMinutes || ''))
-  const plan = p.delivery_plan && p.delivery_plan.length ? p.delivery_plan : null
-  const planTotal = plan ? plan.reduce((t, v) => t + Number(v.minutes), 0) : 0
-  // Keep the client's delivery days; scale each video's length if the final length changes.
-  const suggested = plan
-    ? quoteOrder({ videos: plan.map(v => ({ minutes: planTotal ? Number(v.minutes) * (Number(minutes) || planTotal) / planTotal : Number(v.minutes), days: Number(v.days) })), source: p.script_source }, config)
-    : calculateQuote({ minutes: Number(minutes) || 0, source: p.script_source }, config)
+  const startMinutes = Number(p.quote_minutes ?? p.estimate_minutes ?? 0) || s.min_order_minutes
+  const startPlan: VideoPlan[] = (p.quote_plan ?? p.delivery_plan ?? null)?.map(v => ({ minutes: Number(v.minutes), days: Number(v.days) }))
+    ?? [{ minutes: startMinutes, days: deliveryDays(startMinutes, s) }]
+  const [plan, setPlan] = useState<VideoPlan[]>(startPlan)
+  const suggested = quoteOrder({ videos: plan, source: p.script_source }, config)
   const [price, setPrice] = useState(p.quote_naira !== null ? String(p.quote_naira) : '')
   const [days, setDays] = useState(p.quote_days !== null ? String(p.quote_days) : '')
   const [note, setNote] = useState(p.quote_note)
@@ -95,7 +94,8 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
     const naira_ = Math.round(Number(price || suggested.total))
     if (!naira_ || naira_ < 100) throw new Error('Enter a price of at least ₦100.')
     await update({
-      quote_minutes: Number(minutes) || null,
+      quote_plan: suggested.videos.map(v => ({ minutes: v.minutes, days: v.days })),
+      quote_minutes: suggested.minutes,
       quote_naira: naira_,
       quote_days: Number(days || suggested.days) || null,
       quote_note: note.trim(),
@@ -163,12 +163,14 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
       <h2>Quote</h2>
       {paid ? <p className="adm-muted">Paid {formatDate(p.paid_at)}: {naira(p.paid_amount_naira ?? 0)}. The quote can no longer change.</p>
         : !canQuote ? <p className="adm-muted">{p.quote_naira !== null ? `Quoted ${naira(p.quote_naira)}, ${p.quote_days ?? '—'} days.` : 'No quote yet.'} Only an admin can send or change quotes.</p> : <>
+        <p className="adm-muted">Suggest the plan: how many videos, how long each is and the day each is ready. The client can change the days and add minutes, and the price follows the formula, keeping any change you make to the price below.</p>
+        {p.delivery_plan && <p className="adm-muted">The client asked for: {p.delivery_plan.map((v, i) => `${p.delivery_plan!.length > 1 ? `video ${i + 1} ` : ''}${minutesLabel(Number(v.minutes))} by day ${v.days}`).join(' · ')}</p>}
+        {p.client_changed_plan && <p className="adm-msg-ok">The client changed your suggested plan. This is their version.</p>}
+        <PlanEditor plan={plan} onChange={setPlan} source={p.script_source} settings={s} />
         <div className="adm-grid">
-          <label className="adm-field"><span>{isPlan ? 'Minutes per month' : 'Final length (minutes)'}</span><input type="number" min={0} step="0.5" value={minutes} onChange={e => setMinutes(e.target.value)} /></label>
-          <label className="adm-field"><span>Price (₦){isPlan ? ' for the whole plan' : ''}</span><input type="number" min={0} value={price} onChange={e => setPrice(e.target.value)} placeholder={String(suggested.total)} /><small>Formula: {naira(suggested.total)}{suggested.writing === null ? ' + writing fee (not set)' : ''}</small></label>
-          <label className="adm-field"><span>Delivery (days after payment)</span><input type="number" min={0} value={days} onChange={e => setDays(e.target.value)} placeholder={String(plan ? suggested.days : deliveryDays(Number(minutes) || 0, s))} />{plan && plan.length > 1 && <small>Last video. Each video's day is below.</small>}</label>
+          <label className="adm-field"><span>Price (₦)</span><input type="number" min={0} value={price} onChange={e => setPrice(e.target.value)} placeholder={String(suggested.total)} /><small>Formula: {naira(suggested.total)}{suggested.writing === null ? ' + writing fee (not set)' : ''}. Empty uses the formula.</small></label>
+          <label className="adm-field"><span>Last delivery (days after payment)</span><input type="number" min={0} value={days} onChange={e => setDays(e.target.value)} placeholder={String(suggested.days)} /></label>
         </div>
-        {plan && <p className="adm-muted">Client's delivery plan: {suggested.videos.map((v, i) => `Video ${i + 1}: ${minutesLabel(v.minutes)}, day ${v.days} (${timingLabel(v.percent)})`).join(' · ')}</p>}
         <label className="adm-field"><span>Note to the client (what we will change in the script, what's included)</span><textarea rows={3} value={note} onChange={e => setNote(e.target.value)} /></label>
         <div className="adm-actions">
           <button type="button" className="adm-btn" disabled={!!busy || p.status === 'cancelled'} onClick={() => void sendQuote()}>{busy === 'quote' ? <LoaderCircle className="spin" size={14} /> : null}{p.status === 'quoted' ? 'Update quote' : 'Send quote'}</button>

@@ -50,6 +50,10 @@ export type Project = {
   plan_months: number | null
   monthly_minutes: number | null
   delivery_plan: { minutes: number; days: number }[] | null
+  quote_plan: { minutes: number; days: number }[] | null
+  team_plan: { minutes: number; days: number }[] | null
+  team_quote_naira: number | null
+  client_changed_plan: boolean
   estimate_minutes: number | null
   estimate_naira: number | null
   estimate_days: number | null
