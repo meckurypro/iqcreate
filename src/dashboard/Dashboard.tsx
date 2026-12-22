@@ -1,7 +1,7 @@
 // src/dashboard/Dashboard.tsx
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRight, LoaderCircle, Plus } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, LoaderCircle, LogOut, Plus } from 'lucide-react'
 import { errorText, formatDate, supabase } from '../lib'
 import type { Project } from '../lib'
 import { naira, minutesLabel } from '../settings'
@@ -19,6 +19,7 @@ const nextStep: Record<Project['status'], string> = {
 
 export default function Dashboard() {
   const { session } = useAuth()
+  const navigate = useNavigate()
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [error, setError] = useState('')
 
@@ -33,8 +34,11 @@ export default function Dashboard() {
   return <section className="dash">
     <div className="container">
       <div className="dash-head">
-        <div><h1>{name ? `Hi ${name}` : 'Your projects'}</h1><p className="muted">{session?.user.email} · <button type="button" className="link-btn" onClick={() => void signOut()}>Sign out</button></p></div>
-        <Link to="/dashboard/new" className="button button-primary"><Plus size={16} /> New project</Link>
+        <div><h1>{name ? `Hi ${name}` : 'Your projects'}</h1><p className="muted">Signed in as {session?.user.email}</p></div>
+        <div className="dash-actions">
+          <button type="button" className="button button-outline" onClick={() => void signOut().then(() => navigate('/', { replace: true }))}><LogOut size={16} /> Sign out</button>
+          <Link to="/dashboard/new" className="button button-primary"><Plus size={16} /> New project</Link>
+        </div>
       </div>
       {error && <div className="form-error">{error}</div>}
       {!projects && !error && <div className="dash-loading"><LoaderCircle className="spin" size={18} /> Loading your projects…</div>}

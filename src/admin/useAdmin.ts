@@ -1,7 +1,7 @@
 // src/admin/useAdmin.ts
 import { useCallback, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from '../lib'
+import { signInWithGoogle as googleSignIn, supabase } from '../lib'
 
 export type TeamRole = 'superadmin' | 'admin' | 'staff'
 export type AdminState = {
@@ -45,11 +45,7 @@ export function useAdmin() {
     return error ? error.message : ''
   }
 
-  const signInWithGoogle = async () => {
-    if (!supabase) return 'Supabase is not configured.'
-    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/admin` } })
-    return error ? error.message : ''
-  }
+  const signInWithGoogle = () => googleSignIn('/admin')
 
   const signOut = async () => { if (supabase) await supabase.auth.signOut() }
 

@@ -1,9 +1,9 @@
 // src/components/Layout.tsx
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ArrowRight, Menu, X } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowRight, LogOut, Menu, X } from 'lucide-react'
 import { whatsappLink } from '../lib'
-import { useAuth } from '../auth'
+import { signOut, useAuth } from '../auth'
 import { useScrolled, useScrollReveal } from '../motion'
 
 const links = [
@@ -31,9 +31,11 @@ export default function Layout() {
   const { session } = useAuth()
   const scrolled = useScrolled()
   useScrollReveal()
+  const navigate = useNavigate()
   const close = () => setOpen(false)
+  const leave = async () => { close(); await signOut(); navigate('/', { replace: true }) }
   const account = session
-    ? <NavLink to="/dashboard" className="nav-link" onClick={close}>My projects</NavLink>
+    ? <><NavLink to="/dashboard" className="nav-link" onClick={close}>My projects</NavLink><button type="button" className="nav-link nav-signout" onClick={() => void leave()}><LogOut size={15} /> Sign out</button></>
     : <NavLink to="/signin" className="nav-link" onClick={close}>Sign in</NavLink>
   const cta = <Link className="nav-cta" to={session ? '/dashboard/new' : '/signup'} onClick={close}>Start your film <ArrowRight size={15} /></Link>
 
@@ -57,7 +59,7 @@ export default function Layout() {
     <footer className="footer">
       <div className="container footer-top">
         <div><Link to="/" className="brand footer-brand"><span className="brand-mark">IQ<span>.</span></span><span className="brand-name">CREATE</span></Link><p className="footer-line">Your story, made into a film.</p></div>
-        <div className="footer-links"><Link to="/pricing">Pricing</Link><Link to="/services">What we make</Link><Link to="/samples">Samples</Link><Link to="/#faq">FAQ</Link><Link to="/signin">Sign in</Link><Link to="/signup">Create account</Link></div>
+        <div className="footer-links"><Link to="/pricing">Pricing</Link><Link to="/services">What we make</Link><Link to="/samples">Samples</Link><Link to="/#faq">FAQ</Link>{session ? <><Link to="/dashboard">My projects</Link><button type="button" className="footer-signout" onClick={() => void leave()}>Sign out</button></> : <><Link to="/signin">Sign in</Link><Link to="/signup">Create account</Link></>}</div>
         <div className="footer-contact"><span className="eyebrow">QUESTIONS?</span><a href={whatsappLink()} target="_blank" rel="noreferrer">Chat on WhatsApp</a><span>+234 816 246 5247</span></div>
       </div>
       <div className="container footer-bottom"><span>© {new Date().getFullYear()} IQ Create. A PromptIQ company.</span><div><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/admin" className="footer-admin">Team</Link></div></div>

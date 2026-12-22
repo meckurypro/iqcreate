@@ -11,6 +11,18 @@ const usable = Boolean(supabaseUrl && supabaseAnonKey && !supabaseUrl.includes(M
 
 export const supabase = usable ? createClient(supabaseUrl!, supabaseAnonKey!) : null
 
+/** Starts Google sign-in. Returns an error message, or '' when the browser is on its way to Google. */
+export async function signInWithGoogle(next: string) {
+  if (!supabase) return 'Accounts are not switched on for this site yet.'
+  try {
+    const r = await fetch(`${supabaseUrl}/auth/v1/settings`, { headers: { apikey: supabaseAnonKey! } })
+    const settings = await r.json() as { external?: Record<string, boolean> }
+    if (r.ok && settings.external && !settings.external.google) return 'Google sign-in isn’t switched on yet. Please use your email and a password for now.'
+  } catch { /* If the check fails, try anyway. */ }
+  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}${next}` } })
+  return error ? error.message : ''
+}
+
 export const whatsappNumber = (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined) || '2348162465247'
 export const whatsappLink = (message = 'Hello IQ Create. I have a question about a project.') =>
   `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`

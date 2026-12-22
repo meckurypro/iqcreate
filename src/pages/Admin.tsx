@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, LoaderCircle, LogOut } from 'lucide-react'
+import GoogleButton from '../components/GoogleButton'
 import '../admin/admin.css'
 import PasswordInput from '../components/PasswordInput'
 import { useAdmin } from '../admin/useAdmin'
@@ -56,7 +57,7 @@ export default function Admin() {
       <label className="adm-field"><span>Password</span><PasswordInput required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)}/></label>
       {error && <div className="adm-msg-error">{error}</div>}
       <button className="adm-btn" type="submit" disabled={busy}>{busy ? <><LoaderCircle className="spin" size={15}/> Signing in…</> : 'Sign in'}</button>
-      <button className="adm-btn adm-btn-ghost" type="button" onClick={async () => setError(await admin.signInWithGoogle())}>Continue with Google</button>
+      <GoogleButton next="/admin" className="adm-btn adm-btn-ghost adm-google" onError={setError} />
     </form></div>
 
   if (admin.status === 'denied') return <div className="adm-page">{header}<div className="adm-narrow adm-card"><h1>No admin access</h1><p className="adm-muted">{admin.email} is signed in, but it is not on the IQ Create team list.</p></div></div>

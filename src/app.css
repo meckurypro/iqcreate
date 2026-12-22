@@ -315,3 +315,16 @@ fieldset.card legend + * { clear: both; }
 .adm-client-files h3 { margin: 0 0 6px; font-size: 14px; }
 .adm-client-files .adm-files { margin: 0; }
 .adm-client-files .adm-files li:last-child { border-bottom: 0; }
+/* Sign-in with Google, and sign-out */
+.button-google { background: #fff; color: #1f1f1f; border: 1px solid #c9c2ba; gap: 10px; font-weight: 600; }
+.button-google:hover { border-color: #1f1f1f; transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+.auth-or { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--muted); font-size: 13px; }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.nav-signout { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; cursor: pointer; font: inherit; font-size: 14px; }
+.footer-signout { background: none; border: 0; padding: 0; text-align: left; font: inherit; font-size: 14px; color: var(--ink-2); cursor: pointer; }
+.footer-signout:hover { color: var(--accent-ink); }
+.dash-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .mobile-nav .nav-signout { justify-content: flex-start; padding: 14px; border-radius: 12px; font-size: 16px; font-weight: 600; color: var(--ink); }
+  .mobile-nav .nav-signout:hover { background: var(--surface-2); }
+}

@@ -6,6 +6,7 @@ import { LoaderCircle } from 'lucide-react'
 import { errorText, supabase } from '../lib'
 import { useAuth } from '../auth'
 import PasswordInput from '../components/PasswordInput'
+import GoogleButton from '../components/GoogleButton'
 
 export default function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
   const { session, loading } = useAuth()
@@ -49,12 +50,6 @@ export default function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
     }
   }
 
-  async function google() {
-    if (!supabase) return
-    const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}${next}` } })
-    if (error) setError(error.message)
-  }
-
   async function reset() {
     if (!supabase || !form.email.trim()) { setError('Type your email first, then tap Forgot password.'); return }
     const { error } = await supabase.auth.resetPasswordForEmail(form.email.trim(), { redirectTo: `${window.location.origin}/reset-password` })
@@ -66,6 +61,8 @@ export default function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
     <div className="auth-card">
       <h1>{mode === 'signup' ? 'Create your account' : 'Sign in'}</h1>
       <p className="muted">{mode === 'signup' ? 'Create a free account to send your idea or script, see your quote and download your films.' : 'Welcome back. Your projects are waiting.'}</p>
+      <GoogleButton next={next} onError={setError} />
+      <div className="auth-or"><span>or with your email</span></div>
       <form onSubmit={submit} className="form-stack">
         {mode === 'signup' && <>
           <label className="f"><span>Full name</span><input required value={form.full_name} onChange={e => set('full_name', e.target.value)} autoComplete="name" /></label>
@@ -79,7 +76,6 @@ export default function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         {error && <div className="form-error">{error}</div>}
         {notice && <div className="form-ok">{notice}</div>}
         <button className="button button-primary button-full" disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
-        <button type="button" className="button button-ghost button-full" onClick={google}>Continue with Google</button>
       </form>
       <p className="auth-switch">
         {mode === 'signup'
