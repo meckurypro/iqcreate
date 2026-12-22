@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { approxForeign, calculateQuote, naira, useConfig } from '../settings'
 import { useAuth } from '../auth'
+import { AnimatedNumber } from '../motion'
 
 /** Small public calculator: minutes in, naira price and delivery time out. */
 export default function QuoteCalculator({ showPlans = false }: { showPlans?: boolean }) {
@@ -35,7 +36,7 @@ export default function QuoteCalculator({ showPlans = false }: { showPlans?: boo
         <button type="button" className={plan ? 'on' : ''} onClick={() => setPlan(true)}>Every month</button>
       </div>
     </div>}
-    <div className="calc-row calc-slider">
+    <div className="calc-row calc-slider" style={{ ['--fill' as string]: `${(Math.min(minutes, maxMinutes) - 1) / (maxMinutes - 1) * 100}%` }}>
       <label htmlFor="calc-minutes" className="calc-label">{isPlan ? 'Minutes of video each month' : 'Total minutes of video'}</label>
       <div className="calc-minutes">
         <input id="calc-minutes" type="range" min={1} max={maxMinutes} value={Math.min(minutes, maxMinutes)} onChange={e => setMinutes(Number(e.target.value))} />
@@ -50,12 +51,12 @@ export default function QuoteCalculator({ showPlans = false }: { showPlans?: boo
     <div className="calc-result">
       <div>
         <span>{isPlan ? 'Price per month' : 'Price'}</span>
-        <strong>{ready ? naira(isPlan ? q.perMonth ?? 0 : q.total) : '…'}{writingUnknown && <em> + writing fee</em>}</strong>
+        <strong>{ready ? <AnimatedNumber value={isPlan ? q.perMonth ?? 0 : q.total} format={naira} /> : '…'}{writingUnknown && <em> + writing fee</em>}</strong>
         <small>{approxForeign(isPlan ? q.perMonth ?? 0 : q.total, s)}{q.discountPercent > 0 && ` · ${q.discountPercent}% off`}</small>
       </div>
       <div>
         <span>{isPlan ? 'Each month delivered in about' : 'Ready in about'}</span>
-        <strong>{q.days} days</strong>
+        <strong><AnimatedNumber value={q.days} format={n => `${Math.round(n)} days`} /></strong>
         <small>after payment</small>
       </div>
     </div>

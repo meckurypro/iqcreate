@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ArrowRight, Menu, X } from 'lucide-react'
 import { whatsappLink } from '../lib'
 import { useAuth } from '../auth'
+import { useScrolled, useScrollReveal } from '../motion'
 
 const links = [
   { to: '/#how', label: 'How it works' },
@@ -27,6 +28,8 @@ function ScrollManager() {
 export default function Layout() {
   const [open, setOpen] = useState(false)
   const { session } = useAuth()
+  const scrolled = useScrolled()
+  useScrollReveal()
   const close = () => setOpen(false)
   const account = session
     ? <NavLink to="/dashboard" className="nav-link" onClick={close}>My projects</NavLink>
@@ -35,7 +38,7 @@ export default function Layout() {
 
   return <>
     <ScrollManager />
-    <header className="site-header">
+    <header className={scrolled || open ? 'site-header scrolled' : 'site-header'}>
       <div className="nav-wrap container">
         <Link to="/" className="brand" onClick={close} aria-label="IQ Create home">
           <span className="brand-mark">IQ<span>.</span></span><span className="brand-name">CREATE</span>
