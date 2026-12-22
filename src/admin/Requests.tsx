@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, ExternalLink, LoaderCircle, Trash2, Upload } from 'lucide-react'
 import { errorText, formatDate, signedUrl, statusLabel, supabase } from '../lib'
 import type { Deliverable, Project, ProjectStatus } from '../lib'
-import { calculateQuote, deliveryDays, minutesLabel, naira, useConfig } from '../settings'
+import { calculateQuote, deliveryDays, minutesLabel, naira, quoteOrder, timingLabel, useConfig } from '../settings'
 
 type Profile = { id: string; full_name: string; phone: string; country: string; company: string; email: string }
 const filters: (ProjectStatus | 'all')[] = ['all', 'in_review', 'quoted', 'paid', 'in_production', 'delivered', 'cancelled']
@@ -55,7 +55,12 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
   const isPlan = p.order_type === 'plan'
   const startMinutes = Number(p.quote_minutes ?? p.estimate_minutes ?? 0)
   const [minutes, setMinutes] = useState(String(startMinutes || ''))
-  const suggested = calculateQuote({ minutes: Number(minutes) || 0, source: p.script_source, plan: isPlan, months: p.plan_months ?? 1 }, config)
+  const plan = p.delivery_plan && p.delivery_plan.length ? p.delivery_plan : null
+  const planTotal = plan ? plan.reduce((t, v) => t + Number(v.minutes), 0) : 0
+  // Keep the client's delivery days; scale each video's length if the final length changes.
+  const suggested = plan
+    ? quoteOrder({ videos: plan.map(v => ({ minutes: planTotal ? Number(v.minutes) * (Number(minutes) || planTotal) / planTotal : Number(v.minutes), days: Number(v.days) })), source: p.script_source }, config)
+    : calculateQuote({ minutes: Number(minutes) || 0, source: p.script_source }, config)
   const [price, setPrice] = useState(p.quote_naira !== null ? String(p.quote_naira) : '')
   const [days, setDays] = useState(p.quote_days !== null ? String(p.quote_days) : '')
   const [note, setNote] = useState(p.quote_note)
@@ -161,8 +166,9 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
         <div className="adm-grid">
           <label className="adm-field"><span>{isPlan ? 'Minutes per month' : 'Final length (minutes)'}</span><input type="number" min={0} step="0.5" value={minutes} onChange={e => setMinutes(e.target.value)} /></label>
           <label className="adm-field"><span>Price (₦){isPlan ? ' for the whole plan' : ''}</span><input type="number" min={0} value={price} onChange={e => setPrice(e.target.value)} placeholder={String(suggested.total)} /><small>Formula: {naira(suggested.total)}{suggested.writing === null ? ' + writing fee (not set)' : ''}</small></label>
-          <label className="adm-field"><span>Delivery (days after payment)</span><input type="number" min={0} value={days} onChange={e => setDays(e.target.value)} placeholder={String(deliveryDays(Number(minutes) || 0, s))} /></label>
+          <label className="adm-field"><span>Delivery (days after payment)</span><input type="number" min={0} value={days} onChange={e => setDays(e.target.value)} placeholder={String(plan ? suggested.days : deliveryDays(Number(minutes) || 0, s))} />{plan && plan.length > 1 && <small>Last video. Each video's day is below.</small>}</label>
         </div>
+        {plan && <p className="adm-muted">Client's delivery plan: {suggested.videos.map((v, i) => `Video ${i + 1}: ${minutesLabel(v.minutes)}, day ${v.days} (${timingLabel(v.percent)})`).join(' · ')}</p>}
         <label className="adm-field"><span>Note to the client (what we will change in the script, what's included)</span><textarea rows={3} value={note} onChange={e => setNote(e.target.value)} /></label>
         <div className="adm-actions">
           <button type="button" className="adm-btn" disabled={!!busy || p.status === 'cancelled'} onClick={() => void sendQuote()}>{busy === 'quote' ? <LoaderCircle className="spin" size={14} /> : null}{p.status === 'quoted' ? 'Update quote' : 'Send quote'}</button>

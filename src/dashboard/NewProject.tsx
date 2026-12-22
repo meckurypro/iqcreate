@@ -4,7 +4,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, FileText, LoaderCircle, Upload, X } from 'lucide-react'
 import { errorText, supabase } from '../lib'
-import { approxForeign, calculateQuote, countWords, estimateMinutes, minutesLabel, naira, useConfig } from '../settings'
+import { approxForeign, countWords, dayDate, dayOptions, deliveryDays, estimateMinutes, fastestDays, minutesLabel, naira, planVideos, quoteOrder, timingLabel, useConfig } from '../settings'
 import { useAuth } from '../auth'
 
 const aspectRatios = [
@@ -25,11 +25,12 @@ export default function NewProject() {
 
   const [source, setSource] = useState<'client_script' | 'idea'>('client_script')
   const [inputMode, setInputMode] = useState<'paste' | 'upload'>('paste')
-  const [orderType, setOrderType] = useState<'one_off' | 'plan'>('one_off')
+  const [count, setCount] = useState(1)
+  const [when, setWhen] = useState<{ spread: boolean; last: number | null }>({ spread: false, last: null })
+  const [overrides, setOverrides] = useState<Record<number, { minutes?: number; days?: number }>>({})
   const [form, setForm] = useState({
     title: '', script_text: '', idea_summary: '', target_minutes: '', script_pages: '', video_count: '1',
     aspect_ratio: '16:9', visual_style: looks[0], language: 'English', voice_and_music: '', extra_instructions: '',
-    plan_months: '3', monthly_minutes: '60',
   })
   const [file, setFile] = useState<File | null>(null)
   const [fileWords, setFileWords] = useState(0)
@@ -38,17 +39,19 @@ export default function NewProject() {
   const [error, setError] = useState('')
   const set = (k: keyof typeof form, v: string) => setForm(f => ({ ...f, [k]: v }))
 
-  const isPlan = orderType === 'plan' && s.plans_enabled
   const target = Number(form.target_minutes) || null
   const pages = Number(form.script_pages) || null
   const scriptText = source === 'client_script' ? (inputMode === 'paste' ? form.script_text : '') : ''
   const words = inputMode === 'paste' ? countWords(scriptText) : fileWords
-  const estMinutes = isPlan
-    ? Number(form.monthly_minutes) || 0
-    : estimateMinutes({ targetMinutes: target, scriptText: inputMode === 'paste' ? scriptText : '', pages: inputMode === 'upload' ? (pages ?? (fileWords ? Math.round(fileWords / s.words_per_minute * s.pages_per_minute) : null)) : null }, s)
-  const q = calculateQuote({ minutes: estMinutes, source, plan: isPlan, months: Number(form.plan_months) }, config)
-  const lengthSource = isPlan ? 'your monthly minutes'
-    : target ? 'the length you asked for'
+  const estMinutes = estimateMinutes({ targetMinutes: target, scriptText: inputMode === 'paste' ? scriptText : '', pages: inputMode === 'upload' ? (pages ?? (fileWords ? Math.round(fileWords / s.words_per_minute * s.pages_per_minute) : null)) : null }, s)
+  const videoCount = Math.max(1, Math.min(count, Math.floor((estMinutes || s.min_order_minutes) / s.min_order_minutes)))
+  const basePlan = planVideos(estMinutes || s.min_order_minutes, videoCount, when.last, when.spread && videoCount > 1, s)
+  const videos = basePlan.map((v, i) => ({ minutes: overrides[i]?.minutes ?? v.minutes, days: overrides[i]?.days ?? v.days }))
+  const q = quoteOrder({ videos, source }, config)
+  const lastOptions = dayOptions(estMinutes || s.min_order_minutes, s)
+  const reshape = (fn: () => void) => { fn(); setOverrides({}) }
+  const editVideo = (i: number, k: 'minutes' | 'days', v: number) => setOverrides(o => ({ ...o, [i]: { ...o[i], [k]: v } }))
+  const lengthSource = target ? 'the length you asked for'
       : inputMode === 'upload' && pages ? `${pages} pages`
         : words ? `${words.toLocaleString()} words` : ''
 
@@ -67,7 +70,6 @@ export default function NewProject() {
     if (source === 'client_script' && inputMode === 'upload' && !file) { setError('Please choose your script file.'); return }
     if (source === 'idea' && form.idea_summary.trim().length < 20) { setError('Tell us a bit more about your idea.'); return }
     if (!estMinutes) { setError('How long should the finished video be? Add the number of minutes.'); return }
-    if (isPlan && estMinutes < s.block_minutes) { setError(`Monthly plans start at ${s.block_minutes} minutes a month. For less, send a one-off project.`); return }
     if (!accepted) { setError('Please tick the box to confirm you understand how we adapt scripts.'); return }
 
     setBusy(true); setError('')
@@ -81,23 +83,22 @@ export default function NewProject() {
       }
       const { data, error } = await supabase.from('iq_create_projects').insert({
         title: form.title.trim(),
-        order_type: isPlan ? 'plan' : 'one_off',
+        order_type: 'one_off',
         script_source: source,
         script_text: scriptText,
         script_file_path,
         script_pages: inputMode === 'upload' ? pages : null,
         idea_summary: source === 'idea' ? form.idea_summary.trim() : '',
-        target_minutes: isPlan ? null : target,
-        video_count: Math.max(1, Number(form.video_count) || 1),
+        target_minutes: target,
+        video_count: videoCount,
+        delivery_plan: q.videos.map(v => ({ minutes: v.minutes, days: v.days })),
         aspect_ratio: form.aspect_ratio,
         visual_style: form.visual_style,
         language: form.language.trim() || 'English',
         voice_and_music: form.voice_and_music.trim(),
         extra_instructions: form.extra_instructions.trim(),
-        plan_months: isPlan ? Number(form.plan_months) : null,
-        monthly_minutes: isPlan ? Number(form.monthly_minutes) : null,
         accepted_adaptation: true,
-        estimate_minutes: estMinutes,
+        estimate_minutes: q.minutes,
         estimate_naira: q.writing === null ? null : q.total,
         estimate_days: q.days,
       }).select('id').single()
@@ -142,19 +143,41 @@ export default function NewProject() {
           </fieldset>
 
           <fieldset className="card">
-            <legend>2. Length</legend>
-            {s.plans_enabled && <div className="seg">
-              <button type="button" className={orderType === 'one_off' ? 'on' : ''} onClick={() => setOrderType('one_off')}>One project</button>
-              <button type="button" className={orderType === 'plan' ? 'on' : ''} onClick={() => setOrderType('plan')}>Every month</button>
-            </div>}
-            {isPlan ? <div className="f-row">
-              <label className="f"><span>Minutes of video each month</span><input type="number" min={s.block_minutes} max={s.max_monthly_minutes} value={form.monthly_minutes} onChange={e => set('monthly_minutes', e.target.value)} /></label>
-              <label className="f"><span>Number of months</span><select value={form.plan_months} onChange={e => set('plan_months', e.target.value)}>{[1, 3, 6, 12].map(m => <option key={m} value={m}>{m} {m === 1 ? 'month' : 'months'}, paid upfront</option>)}</select></label>
-            </div> : <div className="f-row">
-              <label className="f"><span>Total length in minutes</span><input type="number" min={s.min_order_minutes} max={100000} step="0.5" value={form.target_minutes} onChange={e => set('target_minutes', e.target.value)} placeholder={source === 'client_script' ? 'Leave empty to estimate from the script' : 'e.g. 15'} /></label>
-              <label className="f"><span>How many separate videos?</span><input type="number" min={1} max={1000} value={form.video_count} onChange={e => set('video_count', e.target.value)} /></label>
-            </div>}
+            <legend>2. Length and delivery</legend>
+            <div className="f-row">
+              <label className="f"><span>Total length in minutes</span><input type="number" min={s.min_order_minutes} max={100000} step="0.5" value={form.target_minutes} onChange={e => reshape(() => set('target_minutes', e.target.value))} placeholder={source === 'client_script' ? 'Leave empty to estimate from the script' : 'e.g. 15'} /></label>
+              <div className="f"><span>How many separate videos?</span>
+                <div className="stepper">
+                  <button type="button" aria-label="Fewer videos" onClick={() => reshape(() => setCount(c => Math.max(1, c - 1)))}>−</button>
+                  <strong>{videoCount}</strong>
+                  <button type="button" aria-label="More videos" onClick={() => reshape(() => setCount(c => Math.min(50, c + 1)))}>+</button>
+                </div>
+              </div>
+            </div>
             <small className="hint">Add up all the videos. Four 15-minute episodes is 60 minutes.</small>
+            <div className="f-row">
+              {videoCount > 1 && <div className="f"><span>Delivery</span>
+                <div className="seg">
+                  <button type="button" className={!when.spread ? 'on' : ''} onClick={() => reshape(() => setWhen(w => ({ ...w, spread: false })))}>All together</button>
+                  <button type="button" className={when.spread ? 'on' : ''} onClick={() => reshape(() => setWhen(w => ({ ...w, spread: true })))}>Spread out</button>
+                </div>
+              </div>}
+              <label className="f"><span>{when.spread && videoCount > 1 ? 'Last video ready in' : 'Ready in'}</span>
+                <select value={when.last ?? deliveryDays(estMinutes || s.min_order_minutes, s)} onChange={e => reshape(() => setWhen(w => ({ ...w, last: Number(e.target.value) })))}>
+                  {lastOptions.map(d => <option key={d} value={d}>{d} {d === 1 ? 'day' : 'days'}{d === deliveryDays(estMinutes || s.min_order_minutes, s) ? ' (standard)' : ''}</option>)}
+                </select>
+              </label>
+            </div>
+            <small className="hint">Sooner than standard costs more. The more notice you give, the less you pay, down to half price at about 3 months.</small>
+            {estMinutes > 0 && <div className="video-plan">
+              {q.videos.map((v, i) => <div className="video-row" key={i}>
+                <strong>Video {i + 1}</strong>
+                <label><input type="number" min={s.min_order_minutes} step="0.5" value={v.minutes} onChange={e => editVideo(i, 'minutes', Math.max(s.min_order_minutes, Number(e.target.value) || s.min_order_minutes))} /> min</label>
+                <label>day <input type="number" min={fastestDays(v.minutes, s)} max={s.max_lead_days} value={v.days} onChange={e => editVideo(i, 'days', Math.max(1, Number(e.target.value) || 1))} /></label>
+                <small>{dayDate(v.days)} · <span className={v.percent > 0.5 ? 'tag tag-rush' : v.percent < -0.5 ? 'tag tag-save' : 'tag'}>{timingLabel(v.percent)}</span></small>
+              </div>)}
+              <small className="hint">Days count from the day you pay. You can change each video's length and day.</small>
+            </div>}
           </fieldset>
 
           <fieldset className="card">
@@ -181,14 +204,13 @@ export default function NewProject() {
           <div className="estimate-box">
             <span className="eyebrow">YOUR ESTIMATE</span>
             {estMinutes ? <>
-              <div className="est-line"><span>Length</span><strong>{isPlan ? `${minutesLabel(estMinutes)} a month` : minutesLabel(estMinutes)}</strong></div>
+              <div className="est-line"><span>Length</span><strong>{minutesLabel(q.minutes)}{q.videos.length > 1 ? `, ${q.videos.length} videos` : ''}</strong></div>
               {lengthSource && <small className="est-from">Based on {lengthSource}</small>}
               <div className="est-line"><span>Production</span><strong>{naira(q.production)}</strong></div>
               {source === 'idea' && <div className="est-line"><span>Script writing</span><strong>{q.writing === null ? 'after review' : naira(q.writing)}</strong></div>}
-              {q.discountPercent > 0 && <div className="est-line"><span>Plan discount</span><strong>−{q.discountPercent}%</strong></div>}
-              <div className="est-total"><span>{isPlan ? 'Per month' : 'Total'}</span><strong>{naira(isPlan ? q.perMonth ?? 0 : q.total)}</strong><small>{approxForeign(isPlan ? q.perMonth ?? 0 : q.total, s)}</small></div>
-              {isPlan && <small className="est-from">{q.months} months: {naira(q.total)}</small>}
-              <div className="est-line"><span>Ready in about</span><strong>{q.days} days</strong></div>
+              {q.total !== q.standard && <div className="est-line"><span>{q.total > q.standard ? 'Rush' : 'Delivery-date saving'}</span><strong>{q.total > q.standard ? '+' : '−'}{naira(Math.abs(q.total - q.standard))}</strong></div>}
+              <div className="est-total"><span>Total</span><strong>{naira(q.total)}</strong><small>{approxForeign(q.total, s)}</small></div>
+              <div className="est-line"><span>{q.videos.length > 1 ? 'Last video' : 'Ready'}</span><strong>day {q.days}</strong></div>
             </> : <p className="muted">Paste your script or type a length to see the price and delivery time.</p>}
           </div>
         </aside>

@@ -138,6 +138,7 @@ export default function ProjectPage() {
             <dl>
               <div><dt>Source</dt><dd>{p.script_source === 'idea' ? 'Idea for us to write' : 'Your script'}</dd></div>
               {p.order_type === 'plan' ? <div><dt>Plan</dt><dd>{p.monthly_minutes} min a month for {p.plan_months} months</dd></div> : <div><dt>Videos</dt><dd>{p.video_count}{p.target_minutes ? `, ${minutesLabel(Number(p.target_minutes))} in total` : ''}</dd></div>}
+              {p.delivery_plan && p.delivery_plan.length > 0 && <div><dt>Delivery you asked for</dt><dd>{p.delivery_plan.map((v, i) => `${p.delivery_plan!.length > 1 ? `Video ${i + 1}: ` : ''}${minutesLabel(Number(v.minutes))} by day ${v.days} after payment`).join(' · ')}</dd></div>}
               <div><dt>Aspect ratio</dt><dd>{p.aspect_ratio}</dd></div>
               <div><dt>Look</dt><dd>{p.visual_style}</dd></div>
               <div><dt>Language</dt><dd>{p.language}</dd></div>

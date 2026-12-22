@@ -160,8 +160,9 @@ export default function Home() {
   const firstDays = s.turnaround_base_days
   const minCharge = minimumCharge(s)
   const extraDay = s.turnaround_days_per_step === 1 ? 'a day' : `${s.turnaround_days_per_step} days`
-  const first = calculateQuote({ minutes: s.block_minutes, source: 'client_script' }, config)
-  const foreign = approxForeign(s.block_price_naira, s).replace(/^≈\s*/, '').replace(' · ', ' or ')
+  const first = calculateQuote({ minutes: s.turnaround_base_minutes, source: 'client_script' }, config)
+  const relaxed = calculateQuote({ minutes: s.turnaround_base_minutes, source: 'client_script', days: 90 }, config)
+  const foreignMin = approxForeign(minCharge, s).replace(/^≈\s*/, '').replace(' · ', ' or ')
 
   const scenes = [
     { title: 'Tell us the story', text: 'Paste a script, or describe your idea in a few lines: who it is about, how it should feel, and the shape of the screen. No script? We write it for you.' },
@@ -186,7 +187,7 @@ export default function Home() {
           <Link to={start} className="button button-primary button-big">Start your film <ArrowRight size={17} /></Link>
           <a href="#reel" className="quiet-link">Browse the reel <ChevronDown size={16} /></a>
         </div>
-        <p className="opening-fine" data-reveal style={delay(340)}>Films from {naira(minCharge)}, and {naira(s.block_price_naira)} for {s.block_minutes} minutes, about {foreign}. You pay nothing until you approve your quote.</p>
+        <p className="opening-fine" data-reveal style={delay(340)}>Films from {naira(minCharge)}, about {foreignMin}. The more notice you give, the less you pay. You pay nothing until you approve your quote.</p>
       </div>
       <FormatStrip />
     </section>
@@ -232,15 +233,15 @@ export default function Home() {
         <div data-reveal="left">
           <header className="act-head act-head-tight">
             <span className="act-no">03</span>
-            <h2 className="act-title">One rate, in naira</h2>
+            <h2 className="act-title">Priced by length and time</h2>
           </header>
-          <p className="big-rate"><strong>{naira(s.block_price_naira)}</strong><span>for every {s.block_minutes} minutes of film</span></p>
-          <p className="rate-foreign">About {foreign}, paid with any Visa or Mastercard.</p>
+          <p className="big-rate"><strong>{naira(minCharge)}</strong><span>for a {lengthWords(s.min_order_minutes)} film, ready in {firstDays} days</span></p>
+          <p className="rate-foreign">About {foreignMin}, paid with any Visa or Mastercard.</p>
           <ul className="rate-notes">
-            <li>Minutes count across all your videos, so ten 6-minute episodes cost the same as one 60-minute film.</li>
-            {s.script_writing_price_per_block_naira !== null && <li>No script yet? Writing adds {naira(s.script_writing_price_per_block_naira)} per {s.block_minutes} minutes.</li>}
-            <li>Short films start at {lengthWords(s.min_order_minutes)}. Every order costs at least {naira(minCharge)}, which covers up to {s.min_billable_minutes} minutes.</li>
-            <li>Anything up to {s.turnaround_base_minutes} minutes is ready in {firstDays} days. Each extra {s.turnaround_step_minutes} minutes adds {extraDay}.</li>
+            <li>{lengthWords(s.turnaround_base_minutes)} costs {naira(first.total)} for delivery in {first.days} days, or {naira(relaxed.total)} if you can wait about 3 months.</li>
+            <li>Choose the day you need it. Sooner costs more, and every extra week of notice saves you money.</li>
+            <li>Minutes count across all your videos, and you can set a different day for each video in a series.</li>
+            {s.writing_percent !== null && <li>No script yet? We write it for {s.writing_percent}% on top.</li>}
           </ul>
           <Link to="/pricing" className="text-link">Full pricing and monthly plans <ArrowUpRight size={15} /></Link>
         </div>
@@ -279,9 +280,7 @@ export default function Home() {
           <Faq q="Do I need to be technical?">No. If you can write or describe your story, we handle the rest. You don't need to learn any AI tools.</Faq>
           <Faq q="What can you make?">Short films, series and soap opera episodes, ads, music videos, animated stories and YouTube content. Any aspect ratio, including 9:16 for TikTok and Reels.</Faq>
           <Faq q="Will the film match my script exactly?">Mostly, yes. Sometimes AI can't produce a scene well, or a tool refuses some content. When that happens we may rewrite those parts so the story still flows, and we tell you what we changed.</Faq>
-          {s.plans_enabled
-            ? <Faq q="Can I order every month?">Yes. Monthly plans give you a set number of minutes each month at a lower rate. See the pricing page.</Faq>
-            : <Faq q="Can I order every month?">Monthly plans with a lower rate are coming soon. For now, send each project separately or message us about regular work.</Faq>}
+          <Faq q="Can I order a series or monthly videos?">Yes. Book the whole run in one order and set a day for each video. The more notice you give for each one, the lower its price, down to half price at about 3 months.</Faq>
         </div>
       </div>
     </section>

@@ -3,60 +3,74 @@ import { useEffect, useState } from 'react'
 import { LoaderCircle, Plus, Trash2 } from 'lucide-react'
 import { errorText, supabase } from '../lib'
 import { calculateQuote, clearConfigCache, defaultSettings, fetchConfig, naira } from '../settings'
-import type { PlanDiscount, Settings } from '../settings'
+import type { Pair, Settings } from '../settings'
 
 type NumKey = { [K in keyof Settings]: Settings[K] extends number ? K : never }[keyof Settings]
 const numberFields: { key: NumKey; label: string; hint?: string }[] = [
-  { key: 'block_price_naira', label: 'Price per block (₦)', hint: 'From the client\'s own script' },
-  { key: 'block_minutes', label: 'Block length (minutes)' },
+  { key: 'extra_per_minute_naira', label: 'Each minute after the last price point (₦)' },
   { key: 'min_order_minutes', label: 'Shortest film (minutes)', hint: '0.5 = 30 seconds' },
-  { key: 'min_billable_minutes', label: 'Smallest charge covers (minutes)', hint: '3 minutes = ₦10,000 at ₦50,000 per 15' },
-  { key: 'turnaround_base_days', label: 'Delivery: base days' },
+  { key: 'writing_min_naira', label: 'Script writing: smallest fee (₦)' },
+  { key: 'turnaround_base_days', label: 'Standard delivery: base days' },
   { key: 'turnaround_base_minutes', label: 'Base days cover up to (minutes)' },
   { key: 'turnaround_step_minutes', label: 'Then one step every (minutes)' },
   { key: 'turnaround_days_per_step', label: 'Extra days per step' },
+  { key: 'rush_minutes_per_day', label: 'Rush: most minutes we finish a day', hint: 'Sets the fastest day a client can pick' },
+  { key: 'rush_rate', label: 'Rush rate', hint: '0.4 = half the standard time costs 40% more' },
+  { key: 'max_discount_percent', label: 'Biggest total discount (%)' },
+  { key: 'max_lead_days', label: 'Latest delivery a client can pick (days)' },
   { key: 'revisions_included', label: 'Rounds of changes included' },
   { key: 'words_per_minute', label: 'Script words per finished minute' },
   { key: 'pages_per_minute', label: 'Script pages per finished minute' },
-  { key: 'max_monthly_minutes', label: 'Most minutes a month (plans)' },
   { key: 'approx_ngn_per_gbp', label: '₦ per £1 (approximate)' },
   { key: 'approx_ngn_per_usd', label: '₦ per $1 (approximate)' },
 ]
 
+function PairsEditor({ title, help, a, b, value, onChange }: { title: string; help: string; a: string; b: string; value: Pair[]; onChange: (v: Pair[]) => void }) {
+  const set = (i: number, k: 0 | 1, n: number) => onChange(value.map((p, j) => j === i ? (k === 0 ? [n, p[1]] : [p[0], n]) as Pair : p))
+  return <div className="adm-card">
+    <h2>{title}</h2>
+    <p className="adm-muted">{help}</p>
+    <div className="adm-disc-head"><span>{a}</span><span>{b}</span><span /></div>
+    {value.map((p, i) => <div key={i} className="adm-disc-row">
+      <input type="number" min={0} step="any" value={p[0]} onChange={e => set(i, 0, Number(e.target.value))} />
+      <input type="number" min={0} step="any" value={p[1]} onChange={e => set(i, 1, Number(e.target.value))} />
+      <div className="adm-row-actions"><button type="button" aria-label="Remove" onClick={() => onChange(value.filter((_, j) => j !== i))}><Trash2 size={14} /></button></div>
+    </div>)}
+    <button type="button" className="adm-btn adm-btn-ghost" onClick={() => onChange([...value, value.length ? [value[value.length - 1][0] * 2, value[value.length - 1][1]] : [1, 0]])}><Plus size={14} /> Add a row</button>
+  </div>
+}
+
 export default function SettingsEditor() {
   const [settings, setSettings] = useState<Settings | null>(null)
-  const [discounts, setDiscounts] = useState<PlanDiscount[]>([])
-  const [removedDiscounts, setRemovedDiscounts] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
 
   useEffect(() => {
-    fetchConfig().then(c => { setSettings(c.settings); setDiscounts(c.discounts) })
+    fetchConfig().then(c => { setSettings(c.settings) })
       .catch(e => { setErr(`Could not load settings: ${errorText(e)}. Has the database setup file been run?`); setSettings(defaultSettings) })
   }, [])
 
   if (!settings) return <div className="adm-empty"><LoaderCircle className="spin" size={18} /> Loading settings…</div>
   const setS = <K extends keyof Settings>(k: K, v: Settings[K]) => setSettings({ ...settings, [k]: v })
-  const preview = calculateQuote({ minutes: 20, source: 'client_script' }, { settings, discounts })
-  const previewIdea = calculateQuote({ minutes: 20, source: 'idea' }, { settings, discounts })
+  const cfg = { settings, discounts: [] }
+  const preview = calculateQuote({ minutes: 15, source: 'client_script' }, cfg)
+  const previewRush = calculateQuote({ minutes: 15, source: 'client_script', days: 2 }, cfg)
+  const previewLate = calculateQuote({ minutes: 15, source: 'client_script', days: 90 }, cfg)
+  const previewIdea = calculateQuote({ minutes: 15, source: 'idea' }, cfg)
+  const sorted = (v: Pair[]) => [...v].filter(p => p.every(Number.isFinite)).sort((x, y) => x[0] - y[0])
 
   async function save() {
     if (!supabase || !settings) return
     setBusy(true); setMsg(''); setErr('')
     try {
-      const { error } = await supabase.from('iq_create_settings').update(settings).eq('id', true)
+      if (!settings.price_ladder.length) throw new Error('The price list needs at least one row.')
+      const row = { ...settings, price_ladder: sorted(settings.price_ladder), lead_discounts: sorted(settings.lead_discounts), volume_discounts: sorted(settings.volume_discounts) }
+      const { error } = await supabase.from('iq_create_settings').update(row).eq('id', true)
       if (error) throw error
-      for (const id of removedDiscounts) { const r = await supabase.from('iq_create_plan_discounts').delete().eq('id', id); if (r.error) throw r.error }
-      for (const d of discounts) {
-        const row = { months: d.months, min_monthly_minutes: d.min_monthly_minutes, discount_percent: d.discount_percent, is_active: d.is_active }
-        const r = d.id ? await supabase.from('iq_create_plan_discounts').update(row).eq('id', d.id) : await supabase.from('iq_create_plan_discounts').insert(row)
-        if (r.error) throw r.error
-      }
       clearConfigCache()
       const fresh = await fetchConfig()
-      setSettings(fresh.settings); setDiscounts(fresh.discounts)
-      setRemovedDiscounts([])
+      setSettings(fresh.settings)
       setMsg('Saved. The website uses the new values now.')
     } catch (e) { setErr(errorText(e)) } finally { setBusy(false) }
   }
@@ -66,26 +80,15 @@ export default function SettingsEditor() {
       <h2>Prices and delivery</h2>
       <div className="adm-grid">
         {numberFields.map(f => <label key={f.key} className="adm-field"><span>{f.label}</span><input type="number" min={0} step="any" value={settings[f.key]} onChange={e => setS(f.key, Number(e.target.value))} />{f.hint && <small>{f.hint}</small>}</label>)}
-        <label className="adm-field"><span>Script writing price per block (₦)</span><input type="number" min={0} value={settings.script_writing_price_per_block_naira ?? ''} onChange={e => setS('script_writing_price_per_block_naira', e.target.value === '' ? null : Number(e.target.value))} placeholder="Empty = quote after review" /><small>When IQ Create writes the script</small></label>
-        <label className="adm-field"><span>Part blocks</span><select value={settings.billing_mode} onChange={e => setS('billing_mode', e.target.value as Settings['billing_mode'])}><option value="per_minute">Charge per minute after the first block</option><option value="whole_blocks">Round up to whole blocks</option></select></label>
+        <label className="adm-field"><span>Script writing (% of production)</span><input type="number" min={0} value={settings.writing_percent ?? ''} onChange={e => setS('writing_percent', e.target.value === '' ? null : Number(e.target.value))} placeholder="Empty = quote after review" /><small>When IQ Create writes the script</small></label>
       </div>
-      <label className="adm-toggle"><input type="checkbox" checked={settings.plans_enabled} onChange={e => setS('plans_enabled', e.target.checked)} /> Show monthly plans on the website</label>
       <label className="adm-field"><span>Script adaptation notice (clients tick this before sending)</span><textarea rows={3} value={settings.adaptation_notice} onChange={e => setS('adaptation_notice', e.target.value)} /></label>
-      <p className="adm-result">Check: 20 minutes from a script = <strong>{naira(preview.total)}</strong>, ready in {preview.days} days. From an idea = <strong>{previewIdea.writing === null ? `${naira(previewIdea.production)} + writing fee` : naira(previewIdea.total)}</strong>.</p>
+      <p className="adm-result">Check, 15 minutes from a script: <strong>{naira(preview.total)}</strong> in {preview.days} days, <strong>{naira(previewRush.total)}</strong> in 2 days, <strong>{naira(previewLate.total)}</strong> in 90 days. From an idea: <strong>{previewIdea.writing === null ? `${naira(previewIdea.production)} + writing fee` : naira(previewIdea.total)}</strong>.</p>
     </div>
 
-    <div className="adm-card">
-      <h2>Monthly plan discounts</h2>
-      <p className="adm-muted">A client gets the biggest discount whose plan length and monthly minutes they meet.</p>
-      <div className="adm-disc-head"><span>MONTHS (AT LEAST)</span><span>MINUTES A MONTH (AT LEAST)</span><span>DISCOUNT %</span><span /></div>
-      {discounts.map((d, i) => <div key={d.id ?? `n${i}`} className="adm-disc-row">
-        <input type="number" min={1} max={24} value={d.months} onChange={e => setDiscounts(discounts.map((x, j) => j === i ? { ...x, months: Number(e.target.value) } : x))} />
-        <input type="number" min={0} value={d.min_monthly_minutes} onChange={e => setDiscounts(discounts.map((x, j) => j === i ? { ...x, min_monthly_minutes: Number(e.target.value) } : x))} />
-        <input type="number" min={0} max={90} step="0.5" value={d.discount_percent} onChange={e => setDiscounts(discounts.map((x, j) => j === i ? { ...x, discount_percent: Number(e.target.value) } : x))} />
-        <div className="adm-row-actions"><label className="adm-toggle"><input type="checkbox" checked={d.is_active} onChange={e => setDiscounts(discounts.map((x, j) => j === i ? { ...x, is_active: e.target.checked } : x))} /> On</label><button type="button" aria-label="Remove" onClick={() => { if (d.id) setRemovedDiscounts([...removedDiscounts, d.id]); setDiscounts(discounts.filter((_, j) => j !== i)) }}><Trash2 size={14} /></button></div>
-      </div>)}
-      <button type="button" className="adm-btn adm-btn-ghost" onClick={() => setDiscounts([...discounts, { months: 3, min_monthly_minutes: 30, discount_percent: 10, is_active: true }])}><Plus size={14} /> Add discount</button>
-    </div>
+    <PairsEditor title="Price list" help="The price for an order's total length at standard delivery. Lengths in between are priced on a straight line between the rows." a="TOTAL MINUTES" b="PRICE (₦)" value={settings.price_ladder} onChange={v => setS('price_ladder', v)} />
+    <PairsEditor title="Notice discounts" help="Percent off for a video ready on this many days after payment, on a straight line between rows. A video only gets the part beyond what its standard day would get." a="DAYS AFTER PAYMENT" b="DISCOUNT %" value={settings.lead_discounts} onChange={v => setS('lead_discounts', v)} />
+    <PairsEditor title="Volume discounts" help="Extra percent off when an order's total minutes reach this many." a="TOTAL MINUTES (AT LEAST)" b="EXTRA DISCOUNT %" value={settings.volume_discounts} onChange={v => setS('volume_discounts', v)} />
 
     <div className="adm-savebar">
       {msg && <span className="adm-msg-ok">{msg}</span>}

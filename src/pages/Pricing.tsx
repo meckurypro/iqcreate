@@ -1,54 +1,69 @@
 // src/pages/Pricing.tsx
 import QuoteCalculator from '../components/QuoteCalculator'
-import { approxForeign, calculateQuote, lengthWords, minimumCharge, minutesLabel, naira, useConfig } from '../settings'
+import { approxForeign, calculateQuote, deliveryDays, lengthWords, minimumCharge, naira, quoteOrder, timingLabel, useConfig } from '../settings'
 
 export default function Pricing() {
   const { config } = useConfig()
   const s = config.settings
-  const examples = [0.5, 3, 5, 15, 30, 60].map(m => ({ m, q: calculateQuote({ minutes: m, source: 'client_script' }, config) }))
-  const active = config.discounts.filter(d => d.is_active)
-  const planMonths = [...new Set(active.map(d => d.months))].sort((a, b) => a - b)
-  const planTiers = [...new Set(active.map(d => d.min_monthly_minutes))].filter(n => n >= s.block_minutes).sort((a, b) => a - b)
+  const ladder = [0.5, 1, 2, 3, 5, 10, 15, 30, 60].map(m => ({ m, q: calculateQuote({ minutes: m, source: 'client_script' }, config) }))
+  const fifteen = s.turnaround_base_minutes || 15
+  const std15 = deliveryDays(fifteen, s)
+  const timing = [...new Set([Math.max(1, std15 - 1), std15, 14, 30, 60, 90])].filter(d => d <= s.max_lead_days).map(d => ({ d, q: calculateQuote({ minutes: fifteen, source: 'client_script', days: d }, config) }))
+  const together = quoteOrder({ videos: [5, 5, 5].map(m => ({ minutes: m, days: 90 })), source: 'client_script' }, config)
+  const spread = quoteOrder({ videos: [{ minutes: 5, days: 30 }, { minutes: 5, days: 60 }, { minutes: 5, days: 90 }], source: 'client_script' }, config)
+  const daysWord = (d: number) => `${d} ${d === 1 ? 'day' : 'days'}`
 
   return <>
-    <section className="page-hero page-hero-short"><div className="container" data-reveal><span className="eyebrow">PRICING</span><h1>Clear prices <em>in naira</em></h1><p>You pay for the total minutes of finished video, however many separate videos that is. We confirm the price after reading your script, before you pay.</p></div></section>
+    <section className="page-hero page-hero-short"><div className="container" data-reveal><span className="eyebrow">PRICING</span><h1>Clear prices <em>in naira</em></h1><p>Your price depends on two things: how many minutes of film you need in total, and when you need them. Give us more time and you pay less.</p></div></section>
+
     <section className="home-section">
       <div className="container price-grid">
         <div>
-          <h2 className="home-h2" data-reveal>Examples from your own script</h2>
+          <h2 className="home-h2" data-reveal>The price list</h2>
+          <p className="price-copy">For your own script, at the standard delivery time.</p>
           <table className="price-table" data-reveal>
-            <thead><tr><th>Finished video</th><th>Price</th><th>Ready in about</th></tr></thead>
-            <tbody>{examples.map(({ m, q }) => <tr key={m}><td>{m < 1 ? '30 seconds' : `${minutesLabel(m).replace(' min', '')} minutes`}</td><td>{naira(q.total)}<small>{approxForeign(q.total, s)}</small></td><td>{q.days} {q.days === 1 ? 'day' : 'days'}</td></tr>)}</tbody>
+            <thead><tr><th>Total length</th><th>Price</th><th>Ready in</th></tr></thead>
+            <tbody>{ladder.map(({ m, q }) => <tr key={m}><td>{lengthWords(m)}</td><td>{naira(q.total)}<small>{approxForeign(q.total, s)}</small></td><td>{daysWord(q.days)}</td></tr>)}</tbody>
           </table>
           <ul className="price-points" data-reveal>
-            <li>{s.billing_mode === 'whole_blocks' ? `Charged in blocks of ${s.block_minutes} minutes. A 20-minute order is charged as ${s.block_minutes * 2} minutes.` : `Orders start at ${lengthWords(s.min_order_minutes)} of video. Every order costs at least ${naira(minimumCharge(s))}, which covers up to ${s.min_billable_minutes} minutes. After that you pay per minute.`}</li>
-            <li>{`Delivery takes ${s.turnaround_base_days} days for anything up to ${s.turnaround_base_minutes} minutes. Each extra ${s.turnaround_step_minutes} minutes adds ${s.turnaround_days_per_step === 1 ? 'a day' : `${s.turnaround_days_per_step} days`}.`}</li>
-            <li>{s.script_writing_price_per_block_naira === null ? 'If you only have an idea, we add a script writing fee after we read it.' : `If you only have an idea, we write the script for ${naira(s.script_writing_price_per_block_naira)} per ${s.block_minutes} minutes.`}</li>
+            <li>Orders start at {lengthWords(s.min_order_minutes)}, from {naira(minimumCharge(s))}. Past {lengthWords(s.price_ladder[s.price_ladder.length - 1][0])}, each extra minute adds {naira(s.extra_per_minute_naira)}.</li>
+            <li>Minutes count across all your videos, so three 5-minute videos are priced as 15 minutes.</li>
+            {s.volume_discounts.length > 0 && <li>Bigger orders save more: {s.volume_discounts.map(([m, p]) => `${p}% off from ${m} minutes`).join(', ')}. The prices above include this.</li>}
+            <li>{s.writing_percent === null ? 'If you only have an idea, we add a script writing fee after we read it.' : `No script yet? We write it for ${s.writing_percent}% on top, from ${naira(s.writing_min_naira)}.`}</li>
+            <li>Standard delivery is {daysWord(s.turnaround_base_days)} for anything up to {lengthWords(s.turnaround_base_minutes)}. Each extra {lengthWords(s.turnaround_step_minutes)} adds {daysWord(s.turnaround_days_per_step)}.</li>
             <li>{s.revisions_included === 0 ? 'Changes after delivery are quoted separately.' : `${s.revisions_included === 1 ? 'One round' : `${s.revisions_included} rounds`} of changes after delivery is included.`}</li>
-            <li>You pay the full amount before production starts. Pound and dollar figures are approximate; you are charged in naira.</li>
           </ul>
         </div>
-        <div data-reveal="right"><QuoteCalculator showPlans /></div>
+        <div data-reveal="right"><QuoteCalculator /></div>
       </div>
     </section>
-    <section className="home-section home-alt">
-      <div className="container">
-        <span className="eyebrow">MONTHLY PLANS</span>
-        <h2 className="home-h2">{s.plans_enabled ? 'Pay upfront, pay less' : 'Monthly plans are coming soon'}</h2>
-        {s.plans_enabled
-          ? <><p className="price-copy">For regular work, like a weekly series or monthly ads. Choose your minutes each month and how many months to pay for upfront. The bigger the bundle and the longer you commit, the more you save.</p>
-            <div className="plan-scroll"><table className="price-table plan-table">
-              <thead><tr><th>Minutes each month</th>{planMonths.map(m => <th key={m}>{m === 1 ? '1 month' : `${m} months`} upfront</th>)}</tr></thead>
-              <tbody>{planTiers.map(t => <tr key={t}><td>{t}+ minutes<small>{naira(calculateQuote({ minutes: t, source: 'client_script' }, config).total)} a month at the one-off price</small></td>
-                {planMonths.map(m => { const q = calculateQuote({ minutes: t, source: 'client_script', plan: true, months: m }, config); return <td key={m}><strong>{q.discountPercent}% off</strong><small>{naira(q.perMonth ?? 0)} a month</small></td> })}</tr>)}</tbody>
-            </table></div>
-            <ul className="price-points">
-              <li>Plans start at {s.block_minutes} minutes a month. You pay for all the months upfront, and the discount comes off the one-off price.</li>
-              <li>Minutes you don't use in a month carry over to the next month, then expire.</li>
-              <li>Each month's films follow the same delivery times as one-off orders.</li>
-              <li>You can stop before a new month starts. We refund the months that haven't started, minus the discount you received on the months used.</li>
-            </ul></>
-          : <p className="price-copy">If you need regular content, for example a weekly series, send your first script as a normal project and tell us in the notes. We'll offer you a lower monthly rate.</p>}
+
+    <section className="home-section act-paper">
+      <div className="container price-grid">
+        <div>
+          <span className="eyebrow">WHEN YOU NEED IT</span>
+          <h2 className="home-h2">More notice, lower price</h2>
+          <p className="price-copy">You choose the day each video is ready. Sooner than standard is a rush and costs more. Every extra week of notice lets us plan the work, and you save, down to half price at about 3 months.</p>
+          <table className="price-table" data-reveal>
+            <thead><tr><th>{lengthWords(fifteen)}, ready in</th><th>Price</th><th></th></tr></thead>
+            <tbody>{timing.map(({ d, q }) => { const pct = q.standard ? (q.total / q.standard - 1) * 100 : 0; return <tr key={d}><td>{daysWord(d)}</td><td>{naira(q.total)}<small>{approxForeign(q.total, s)}</small></td><td>{timingLabel(pct)}</td></tr> })}</tbody>
+          </table>
+        </div>
+        <div>
+          <span className="eyebrow">SERIES AND REGULAR WORK</span>
+          <h2 className="home-h2">Book several videos at once</h2>
+          <p className="price-copy">For a series, monthly ads or a church calendar, book the whole run in one order and set a day for each video. Each video's price follows its own delivery day.</p>
+          <div className="example-cards">
+            <div className="example-card"><span>3 videos of 5 minutes, all ready in 3 months</span><strong>{naira(together.total)}</strong><small>Instead of {naira(together.standard)} at standard delivery</small></div>
+            <div className="example-card"><span>The same 3 videos, one a month</span><strong>{naira(spread.total)}</strong><small>{spread.videos.map((v, i) => `Video ${i + 1}: day ${v.days}, ${timingLabel(v.percent).toLowerCase()}`).join(' · ')}</small></div>
+          </div>
+          <ul className="price-points">
+            <li>You pay for the whole order upfront, before production starts.</li>
+            <li>Every video still needs its minimum production time, so the fastest day you can pick depends on how much is due by then.</li>
+            <li>If you cancel, we refund the videos we haven't started, minus the discount you received on videos already delivered.</li>
+            <li>Pound and dollar figures are approximate. You are charged in naira.</li>
+          </ul>
+        </div>
       </div>
     </section>
   </>

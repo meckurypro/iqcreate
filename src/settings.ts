@@ -18,6 +18,16 @@ export type Settings = {
   turnaround_base_minutes: number
   turnaround_step_minutes: number
   turnaround_days_per_step: number
+  price_ladder: Pair[] // [minutes, naira] points of the one-off price for total length
+  extra_per_minute_naira: number // after the last ladder point
+  writing_percent: number | null // script writing, as a percent of the production price; null = quote after review
+  writing_min_naira: number
+  rush_minutes_per_day: number // fastest pace we accept: about this many minutes a day
+  rush_rate: number // 0.4: half the standard time costs 40% more
+  lead_discounts: Pair[] // [days after payment, percent off]
+  volume_discounts: Pair[] // [total minutes, extra percent off]
+  max_discount_percent: number
+  max_lead_days: number
   plans_enabled: boolean
   max_monthly_minutes: number
   revisions_included: number
@@ -26,6 +36,7 @@ export type Settings = {
   adaptation_notice: string
 }
 
+export type Pair = [number, number]
 export type PlanDiscount = { id?: string; months: number; min_monthly_minutes: number; discount_percent: number; is_active: boolean }
 export type Sample = { id?: string; title: string; category: string; description: string; video_url: string; poster_url: string | null; video_path: string | null; poster_path: string | null; aspect_ratio: string; sort_order: number; is_active: boolean }
 
@@ -43,7 +54,17 @@ export const defaultSettings: Settings = {
   turnaround_base_minutes: 15,
   turnaround_step_minutes: 5,
   turnaround_days_per_step: 1,
-  plans_enabled: true,
+  price_ladder: [[0.5, 10000], [1, 14000], [2, 15000], [3, 25000], [5, 40000], [10, 80000], [15, 100000]],
+  extra_per_minute_naira: 4000,
+  writing_percent: 25,
+  writing_min_naira: 5000,
+  rush_minutes_per_day: 10,
+  rush_rate: 0.4,
+  lead_discounts: [[7, 0], [14, 8], [30, 20], [60, 35], [90, 50]],
+  volume_discounts: [[30, 3], [60, 5], [120, 8]],
+  max_discount_percent: 55,
+  max_lead_days: 180,
+  plans_enabled: false,
   max_monthly_minutes: 600,
   revisions_included: 1,
   approx_ngn_per_gbp: 1860,
@@ -66,6 +87,12 @@ export const defaultDiscounts: PlanDiscount[] = [
   { months: 6, min_monthly_minutes: 120, discount_percent: 25, is_active: true },
 ]
 
+/** Reads a list of [a, b] number pairs, sorted by a. */
+function pairs(v: unknown, fallback: Pair[]): Pair[] {
+  if (!Array.isArray(v)) return fallback
+  const out = v.filter(x => Array.isArray(x) && x.length === 2 && x.every(n => Number.isFinite(Number(n)))).map(x => [Number(x[0]), Number(x[1])] as Pair)
+  return out.length ? out.sort((a, b) => a[0] - b[0]) : fallback
+}
 const num = (v: unknown, fallback: number) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? fallback : Number(v))
 
 export function toSettings(row: Record<string, unknown>): Settings {
@@ -84,6 +111,16 @@ export function toSettings(row: Record<string, unknown>): Settings {
     turnaround_base_minutes: num(row.turnaround_base_minutes, d.turnaround_base_minutes),
     turnaround_step_minutes: Math.max(1, num(row.turnaround_step_minutes, d.turnaround_step_minutes)),
     turnaround_days_per_step: num(row.turnaround_days_per_step, d.turnaround_days_per_step),
+    price_ladder: pairs(row.price_ladder, d.price_ladder),
+    extra_per_minute_naira: num(row.extra_per_minute_naira, d.extra_per_minute_naira),
+    writing_percent: row.writing_percent === null ? null : num(row.writing_percent, d.writing_percent ?? 25),
+    writing_min_naira: num(row.writing_min_naira, d.writing_min_naira),
+    rush_minutes_per_day: Math.max(0.5, num(row.rush_minutes_per_day, d.rush_minutes_per_day)),
+    rush_rate: num(row.rush_rate, d.rush_rate),
+    lead_discounts: pairs(row.lead_discounts, d.lead_discounts),
+    volume_discounts: pairs(row.volume_discounts, d.volume_discounts),
+    max_discount_percent: num(row.max_discount_percent, d.max_discount_percent),
+    max_lead_days: num(row.max_lead_days, d.max_lead_days),
     plans_enabled: Boolean(row.plans_enabled),
     max_monthly_minutes: num(row.max_monthly_minutes, d.max_monthly_minutes),
     revisions_included: num(row.revisions_included, d.revisions_included),
@@ -146,67 +183,144 @@ export function estimateMinutes(input: { targetMinutes?: number | null; scriptTe
 // ---------------------------------------------------------------------------
 // Quote formula (the admin preview and the website use the same code)
 // ---------------------------------------------------------------------------
-// Price: block_price per block_minutes, counted per minute, and every order is charged for at least
-// min_billable_minutes (3 minutes = ₦10,000 at ₦50,000 per 15). Prices round to the nearest ₦100.
-// The price never drops as the film gets longer.
+// One price system for everything. A one-off film is just an order with one video.
+//
+// 1. Base price: read off the price ladder for the TOTAL minutes of the order (straight lines between
+//    the points; past the last point each extra minute costs extra_per_minute_naira). Writing a script
+//    from an idea adds writing_percent of that, at least writing_min_naira.
+// 2. Each video carries its share of that price, by its minutes, and its own delivery day.
+//    Standard time for a video = the delivery rule applied to all minutes due by that day
+//    (3 days up to 15 minutes, then 1 day per extra 5 minutes).
+//    - Sooner than standard is a rush: +rush_rate x (standard / chosen - 1). The fastest allowed is
+//      about rush_minutes_per_day, never under 1 day.
+//    - Later earns the lead-time discount for that day, less what the standard day would earn
+//      (straight lines between the points), plus the
+//      volume discount for the order's total minutes. Discounts never pass max_discount_percent.
+// 3. The total rounds to the nearest N100. A longer order never costs less than a shorter one.
 const round100 = (n: number) => Math.round(n / 100) * 100
-function chargeFor(minutes: number, pricePerBlock: number, s: Settings) {
-  const billable = Math.max(minutes, s.min_billable_minutes)
-  if (s.billing_mode === 'whole_blocks') return Math.ceil(billable / s.block_minutes) * pricePerBlock
-  return round100((billable * pricePerBlock) / s.block_minutes)
-}
-/** The smallest charge for any order (₦10,000 by default). */
-export const minimumCharge = (s: Settings) => chargeFor(0, s.block_price_naira, s)
 
-export type Quote = {
-  minutes: number
-  billableMinutes: number
-  production: number
-  writing: number | null // null = writing fee not set yet
-  discountPercent: number
-  perMonth: number | null // plans only
-  total: number
-  days: number
-  months: number
+function along(points: Pair[], x: number): number {
+  if (!points.length) return 0
+  if (x <= points[0][0]) return points[0][1]
+  for (let i = 1; i < points.length; i++) {
+    const [x1, y1] = points[i - 1], [x2, y2] = points[i]
+    if (x <= x2) return y1 + (y2 - y1) * (x - x1) / (x2 - x1 || 1)
+  }
+  return points[points.length - 1][1]
 }
 
-// Delivery: turnaround_base_days covers up to turnaround_base_minutes (3 days for up to 15 minutes);
-// every extra turnaround_step_minutes, or part of it, adds turnaround_days_per_step (1 day per 5 minutes).
+/** One-off production price for this many total minutes. */
+export function basePrice(minutes: number, s: Settings) {
+  const ladder = s.price_ladder
+  const last = ladder[ladder.length - 1]
+  const m = Math.max(minutes, s.min_order_minutes)
+  return round100(m <= last[0] ? along(ladder, m) : last[1] + (m - last[0]) * s.extra_per_minute_naira)
+}
+export function writingPrice(minutes: number, s: Settings): number | null {
+  if (s.writing_percent === null) return null
+  return round100(Math.max(s.writing_min_naira, basePrice(minutes, s) * s.writing_percent / 100))
+}
+/** The smallest charge for any order. */
+export const minimumCharge = (s: Settings) => basePrice(s.min_order_minutes, s)
+
+// Delivery: turnaround_base_days covers up to turnaround_base_minutes; every extra
+// turnaround_step_minutes, or part of it, adds turnaround_days_per_step.
 export function deliveryDays(minutes: number, s: Settings) {
   const extra = Math.max(0, minutes - s.turnaround_base_minutes)
   return s.turnaround_base_days + Math.ceil(extra / s.turnaround_step_minutes - 1e-9) * s.turnaround_days_per_step
 }
+export const fastestDays = (minutes: number, s: Settings) => Math.min(deliveryDays(minutes, s), Math.max(1, Math.ceil(minutes / s.rush_minutes_per_day - 1e-9)))
+const leadDiscount = (days: number, s: Settings) => Math.max(0, along(s.lead_discounts, days))
+const volumeDiscount = (minutes: number, s: Settings) => s.volume_discounts.filter(([m]) => minutes >= m).reduce((best, [, p]) => Math.max(best, p), 0)
 
-export function bestDiscount(months: number, monthlyMinutes: number, discounts: PlanDiscount[]) {
-  return discounts
-    .filter(d => d.is_active && d.months <= months && monthlyMinutes >= d.min_monthly_minutes)
-    .reduce((best, d) => Math.max(best, d.discount_percent), 0)
+export type VideoPlan = { minutes: number; days: number }
+export type VideoQuote = VideoPlan & { standardDays: number; fastestDays: number; percent: number; price: number } // percent: + rush, - discount
+export type Quote = {
+  minutes: number
+  production: number // base production price, before timing
+  writing: number | null // null = writing fee set after review
+  standard: number // production + writing at standard delivery
+  total: number
+  days: number // last delivery day
+  videos: VideoQuote[]
+  // older names, still read by some screens
+  billableMinutes: number
+  discountPercent: number
+  perMonth: number | null
+  months: number
 }
 
-/** One-off: minutes = total finished minutes. Plan: minutes = minutes per month, for `months` months. */
-export function calculateQuote(opts: { minutes: number; source: 'client_script' | 'idea'; months?: number; plan?: boolean }, config: Pick<SiteConfig, 'settings' | 'discounts'>): Quote {
+/** Price an order of one or more videos, each with its own delivery day (days after payment). */
+export function quoteOrder(opts: { videos: VideoPlan[]; source: 'client_script' | 'idea' }, config: Pick<SiteConfig, 'settings'>): Quote {
   const s = config.settings
-  const minutes = Math.max(opts.minutes > 0 ? s.min_order_minutes : 0, opts.minutes)
-  const months = opts.plan ? Math.max(1, opts.months ?? 1) : 1
-  const billableMinutes = Math.max(minutes, s.min_billable_minutes)
-  const production = chargeFor(minutes, s.block_price_naira, s)
-  const writing = opts.source === 'idea'
-    ? (s.script_writing_price_per_block_naira === null ? null : chargeFor(minutes, s.script_writing_price_per_block_naira, s))
-    : 0
-  const discountPercent = opts.plan ? bestDiscount(months, minutes, config.discounts) : 0
-  const monthly = Math.round((production + (writing ?? 0)) * (1 - discountPercent / 100))
+  const videos = opts.videos.map(v => ({ minutes: Math.max(s.min_order_minutes, Number(v.minutes) || 0), days: Math.round(Number(v.days) || 0) }))
+  const minutes = videos.reduce((t, v) => t + v.minutes, 0)
+  const production = basePrice(minutes, s)
+  const writing = opts.source === 'idea' ? writingPrice(minutes, s) : 0
+  const standard = production + (writing ?? 0)
+  const volume = volumeDiscount(minutes, s)
+  // Minutes due by each day decide how much time is fair for that day.
+  const order = videos.map((v, i) => ({ ...v, i })).sort((a, b) => a.days - b.days)
+  const out: VideoQuote[] = new Array(videos.length)
+  let cum = 0
+  for (let k = 0; k < order.length; k++) {
+    const v = order[k]
+    const sameDay = order.filter(o => o.days === v.days).reduce((t, o) => t + o.minutes, 0)
+    if (k === 0 || order[k - 1].days !== v.days) cum += sameDay
+    const std = deliveryDays(cum, s)
+    const fast = fastestDays(cum, s)
+    const days = Math.min(s.max_lead_days, Math.max(fast, v.days || std))
+    let percent: number
+    if (days < std) percent = Math.round(s.rush_rate * (std / days - 1) * 1000) / 10 - volume
+    // Only the time beyond what this video needs anyway earns the lead-time discount.
+    else percent = -Math.min(s.max_discount_percent, Math.round((Math.max(0, leadDiscount(days, s) - leadDiscount(std, s)) + volume) * 10) / 10)
+    const share = minutes ? standard * v.minutes / minutes : 0
+    out[v.i] = { minutes: v.minutes, days, standardDays: std, fastestDays: fast, percent, price: share * (1 + percent / 100) }
+  }
+  const total = round100(out.reduce((t, v) => t + v.price, 0))
   return {
-    minutes,
-    billableMinutes,
-    production,
-    writing,
-    discountPercent,
-    perMonth: opts.plan ? monthly : null,
-    total: opts.plan ? monthly * months : monthly,
-    days: deliveryDays(minutes, s),
-    months,
+    minutes, production, writing, standard, total,
+    days: Math.max(0, ...out.map(v => v.days)),
+    videos: out.map(v => ({ ...v, price: round100(v.price) })),
+    billableMinutes: minutes,
+    discountPercent: standard ? Math.round((1 - total / standard) * 100) : 0,
+    perMonth: null,
+    months: 1,
   }
 }
+
+/** Standard delivery for every video due at the same time, or spread evenly up to `lastDay`. */
+export function planVideos(totalMinutes: number, count: number, lastDay: number | null, spread: boolean, s: Settings): VideoPlan[] {
+  const n = Math.max(1, Math.round(count))
+  const each = Math.max(s.min_order_minutes, Math.round(totalMinutes / n * 2) / 2)
+  const std = deliveryDays(each * n, s)
+  const end = lastDay ?? std
+  return Array.from({ length: n }, (_, i) => ({
+    minutes: i === n - 1 ? Math.max(s.min_order_minutes, Math.round((totalMinutes - each * (n - 1)) * 2) / 2) : each,
+    days: spread && n > 1 ? Math.max(1, Math.round(end * (i + 1) / n)) : end,
+  }))
+}
+
+/** Simple quote: one video, standard delivery unless days are given. */
+export function calculateQuote(opts: { minutes: number; source: 'client_script' | 'idea'; days?: number; months?: number; plan?: boolean }, config: Pick<SiteConfig, 'settings' | 'discounts'>): Quote {
+  const m = Math.max(0, opts.minutes)
+  return quoteOrder({ videos: [{ minutes: m, days: opts.days ?? deliveryDays(m, config.settings) }], source: opts.source }, config)
+}
+
+/** Day choices for the urgency slider: every day up to two weeks, then wider steps. */
+export function dayOptions(minutes: number, s: Settings): number[] {
+  const fast = fastestDays(minutes, s)
+  const out: number[] = []
+  for (let d = fast; d <= 14; d++) out.push(d)
+  for (const d of [21, 30, 45, 60, 75, 90, 120, 150, 180]) if (d > fast && d <= s.max_lead_days) out.push(d)
+  return [...new Set(out)].sort((a, b) => a - b)
+}
+
+/** "Rush +20%", "Standard", "20% off" */
+export const timingLabel = (percent: number) => percent > 0.4 ? `Rush +${Math.round(percent)}%` : percent < -0.4 ? `${Math.round(-percent)}% off` : 'Standard'
+
+/** The date a number of days from today, e.g. "Mon 5 Jan". */
+export const dayDate = (days: number) => new Date(Date.now() + days * 86400000).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 
 // ---------------------------------------------------------------------------
 // Money formatting

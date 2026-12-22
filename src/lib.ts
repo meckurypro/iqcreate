@@ -49,6 +49,7 @@ export type Project = {
   extra_instructions: string
   plan_months: number | null
   monthly_minutes: number | null
+  delivery_plan: { minutes: number; days: number }[] | null
   estimate_minutes: number | null
   estimate_naira: number | null
   estimate_days: number | null
