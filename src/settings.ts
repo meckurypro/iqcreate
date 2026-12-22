@@ -13,7 +13,11 @@ export type Settings = {
   words_per_minute: number
   pages_per_minute: number
   turnaround_base_days: number
-  turnaround_days_per_block: number
+  turnaround_days_per_block: number // older setting, no longer used for delivery
+  min_order_minutes: number
+  turnaround_base_minutes: number
+  turnaround_step_minutes: number
+  turnaround_days_per_step: number
   plans_enabled: boolean
   max_monthly_minutes: number
   revisions_included: number
@@ -29,13 +33,17 @@ export const defaultSettings: Settings = {
   block_minutes: 15,
   block_price_naira: 50000,
   billing_mode: 'per_minute',
-  min_billable_minutes: 15,
+  min_billable_minutes: 3,
   script_writing_price_per_block_naira: 25000,
   words_per_minute: 170,
   pages_per_minute: 1,
   turnaround_base_days: 3,
   turnaround_days_per_block: 5,
-  plans_enabled: false,
+  min_order_minutes: 0.5,
+  turnaround_base_minutes: 15,
+  turnaround_step_minutes: 5,
+  turnaround_days_per_step: 1,
+  plans_enabled: true,
   max_monthly_minutes: 600,
   revisions_included: 1,
   approx_ngn_per_gbp: 1860,
@@ -44,10 +52,18 @@ export const defaultSettings: Settings = {
 }
 
 export const defaultDiscounts: PlanDiscount[] = [
-  { months: 1, min_monthly_minutes: 60, discount_percent: 5, is_active: true },
-  { months: 3, min_monthly_minutes: 30, discount_percent: 10, is_active: true },
-  { months: 3, min_monthly_minutes: 60, discount_percent: 15, is_active: true },
-  { months: 6, min_monthly_minutes: 60, discount_percent: 20, is_active: true },
+  { months: 1, min_monthly_minutes: 15, discount_percent: 5, is_active: true },
+  { months: 1, min_monthly_minutes: 30, discount_percent: 8, is_active: true },
+  { months: 1, min_monthly_minutes: 60, discount_percent: 12, is_active: true },
+  { months: 1, min_monthly_minutes: 120, discount_percent: 15, is_active: true },
+  { months: 3, min_monthly_minutes: 15, discount_percent: 10, is_active: true },
+  { months: 3, min_monthly_minutes: 30, discount_percent: 13, is_active: true },
+  { months: 3, min_monthly_minutes: 60, discount_percent: 17, is_active: true },
+  { months: 3, min_monthly_minutes: 120, discount_percent: 20, is_active: true },
+  { months: 6, min_monthly_minutes: 15, discount_percent: 15, is_active: true },
+  { months: 6, min_monthly_minutes: 30, discount_percent: 18, is_active: true },
+  { months: 6, min_monthly_minutes: 60, discount_percent: 22, is_active: true },
+  { months: 6, min_monthly_minutes: 120, discount_percent: 25, is_active: true },
 ]
 
 const num = (v: unknown, fallback: number) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? fallback : Number(v))
@@ -64,6 +80,10 @@ export function toSettings(row: Record<string, unknown>): Settings {
     pages_per_minute: num(row.pages_per_minute, d.pages_per_minute),
     turnaround_base_days: num(row.turnaround_base_days, d.turnaround_base_days),
     turnaround_days_per_block: num(row.turnaround_days_per_block, d.turnaround_days_per_block),
+    min_order_minutes: num(row.min_order_minutes, d.min_order_minutes),
+    turnaround_base_minutes: num(row.turnaround_base_minutes, d.turnaround_base_minutes),
+    turnaround_step_minutes: Math.max(1, num(row.turnaround_step_minutes, d.turnaround_step_minutes)),
+    turnaround_days_per_step: num(row.turnaround_days_per_step, d.turnaround_days_per_step),
     plans_enabled: Boolean(row.plans_enabled),
     max_monthly_minutes: num(row.max_monthly_minutes, d.max_monthly_minutes),
     revisions_included: num(row.revisions_included, d.revisions_included),
@@ -117,19 +137,26 @@ export const countWords = (text: string) => (text.trim() ? text.trim().split(/\s
 
 export function estimateMinutes(input: { targetMinutes?: number | null; scriptText?: string; pages?: number | null }, s: Settings): number {
   if (input.targetMinutes && input.targetMinutes > 0) return input.targetMinutes
-  if (input.pages && input.pages > 0) return Math.max(1, Math.round(input.pages / s.pages_per_minute))
+  const half = (m: number) => Math.max(0.5, Math.round(m * 2) / 2)
+  if (input.pages && input.pages > 0) return half(input.pages / s.pages_per_minute)
   const words = countWords(input.scriptText ?? '')
-  return words ? Math.max(1, Math.round(words / s.words_per_minute)) : 0
+  return words ? half(words / s.words_per_minute) : 0
 }
 
 // ---------------------------------------------------------------------------
 // Quote formula (the admin preview and the website use the same code)
 // ---------------------------------------------------------------------------
+// Price: block_price per block_minutes, counted per minute, and every order is charged for at least
+// min_billable_minutes (3 minutes = ₦10,000 at ₦50,000 per 15). Prices round to the nearest ₦100.
+// The price never drops as the film gets longer.
+const round100 = (n: number) => Math.round(n / 100) * 100
 function chargeFor(minutes: number, pricePerBlock: number, s: Settings) {
   const billable = Math.max(minutes, s.min_billable_minutes)
   if (s.billing_mode === 'whole_blocks') return Math.ceil(billable / s.block_minutes) * pricePerBlock
-  return Math.round((billable * pricePerBlock) / s.block_minutes)
+  return round100((billable * pricePerBlock) / s.block_minutes)
 }
+/** The smallest charge for any order (₦10,000 by default). */
+export const minimumCharge = (s: Settings) => chargeFor(0, s.block_price_naira, s)
 
 export type Quote = {
   minutes: number
@@ -143,9 +170,11 @@ export type Quote = {
   months: number
 }
 
+// Delivery: turnaround_base_days covers up to turnaround_base_minutes (3 days for up to 15 minutes);
+// every extra turnaround_step_minutes, or part of it, adds turnaround_days_per_step (1 day per 5 minutes).
 export function deliveryDays(minutes: number, s: Settings) {
-  const billable = Math.max(minutes, s.min_billable_minutes)
-  return s.turnaround_base_days + Math.ceil(billable / s.block_minutes) * s.turnaround_days_per_block
+  const extra = Math.max(0, minutes - s.turnaround_base_minutes)
+  return s.turnaround_base_days + Math.ceil(extra / s.turnaround_step_minutes - 1e-9) * s.turnaround_days_per_step
 }
 
 export function bestDiscount(months: number, monthlyMinutes: number, discounts: PlanDiscount[]) {
@@ -157,7 +186,7 @@ export function bestDiscount(months: number, monthlyMinutes: number, discounts: 
 /** One-off: minutes = total finished minutes. Plan: minutes = minutes per month, for `months` months. */
 export function calculateQuote(opts: { minutes: number; source: 'client_script' | 'idea'; months?: number; plan?: boolean }, config: Pick<SiteConfig, 'settings' | 'discounts'>): Quote {
   const s = config.settings
-  const minutes = Math.max(0, opts.minutes)
+  const minutes = Math.max(opts.minutes > 0 ? s.min_order_minutes : 0, opts.minutes)
   const months = opts.plan ? Math.max(1, opts.months ?? 1) : 1
   const billableMinutes = Math.max(minutes, s.min_billable_minutes)
   const production = chargeFor(minutes, s.block_price_naira, s)
@@ -192,4 +221,7 @@ export function approxForeign(n: number, s: Settings) {
   return `≈ £${fmt(gbp)} · $${fmt(usd)}`
 }
 
-export const minutesLabel = (m: number) => `${Number.isInteger(m) ? m : m.toFixed(1)} min`
+export const minutesLabel = (m: number) => m < 1 ? `${Math.round(m * 60)} sec` : `${Number.isInteger(m) ? m : m.toFixed(1)} min`
+
+/** "30 seconds", "1 minute", "2.5 minutes" for sentences. */
+export const lengthWords = (m: number) => m < 1 ? `${Math.round(m * 60)} seconds` : `${Number.isInteger(m) ? m : m.toFixed(1)} ${m === 1 ? 'minute' : 'minutes'}`

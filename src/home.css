@@ -315,5 +315,11 @@
 /* ---------- Shared with the pricing and samples pages ---------- */
 .home-section { padding: 96px 0; background: var(--bg); }
 .home-h2 { font: 380 clamp(32px, 4.4vw, 54px)/1.06 var(--display); letter-spacing: -.02em; margin: 14px 0 0; font-variation-settings: 'opsz' 120; }
+.price-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: start; }
 .price-copy { font-size: 16px; line-height: 1.75; color: var(--ink-2); margin: 22px 0 6px; max-width: 560px; }
+@media (max-width: 960px) { .price-grid { grid-template-columns: 1fr; gap: 40px; } }
 @media (max-width: 760px) { .home-section { padding: 64px 0; } }
+.plan-scroll { overflow-x: auto; margin-top: 28px; }
+.plan-table { min-width: 560px; }
+.plan-table td strong { display: block; font: 400 22px/1.1 var(--display); }
+.plan-table td small { display: block; margin-top: 4px; }

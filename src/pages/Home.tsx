@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, FileText, Play } from 'lucide-react'
 import QuoteCalculator from '../components/QuoteCalculator'
-import { approxForeign, calculateQuote, naira, useConfig } from '../settings'
+import { approxForeign, calculateQuote, lengthWords, minimumCharge, naira, useConfig } from '../settings'
 import type { Sample } from '../settings'
 import { useAuth } from '../auth'
 import { whatsappLink } from '../lib'
@@ -157,7 +157,9 @@ export default function Home() {
   const loop = samples.find(x => !embedUrl(x.video_url) && /\.(mp4|webm|mov)(\?|$)/i.test(x.video_url)) ?? null
   const start = session ? '/dashboard/new' : '/signup'
   const rounds = s.revisions_included === 1 ? 'one round' : `${s.revisions_included} rounds`
-  const firstDays = s.turnaround_base_days + s.turnaround_days_per_block
+  const firstDays = s.turnaround_base_days
+  const minCharge = minimumCharge(s)
+  const extraDay = s.turnaround_days_per_step === 1 ? 'a day' : `${s.turnaround_days_per_step} days`
   const first = calculateQuote({ minutes: s.block_minutes, source: 'client_script' }, config)
   const foreign = approxForeign(s.block_price_naira, s).replace(/^≈\s*/, '').replace(' · ', ' or ')
 
@@ -184,7 +186,7 @@ export default function Home() {
           <Link to={start} className="button button-primary button-big">Start your film <ArrowRight size={17} /></Link>
           <a href="#reel" className="quiet-link">Browse the reel <ChevronDown size={16} /></a>
         </div>
-        <p className="opening-fine" data-reveal style={delay(340)}>From {naira(s.block_price_naira)} per {s.block_minutes} minutes, about {foreign}. You pay nothing until you approve your quote.</p>
+        <p className="opening-fine" data-reveal style={delay(340)}>Films from {naira(minCharge)}, and {naira(s.block_price_naira)} for {s.block_minutes} minutes, about {foreign}. You pay nothing until you approve your quote.</p>
       </div>
       <FormatStrip />
     </section>
@@ -237,7 +239,8 @@ export default function Home() {
           <ul className="rate-notes">
             <li>Minutes count across all your videos, so ten 6-minute episodes cost the same as one 60-minute film.</li>
             {s.script_writing_price_per_block_naira !== null && <li>No script yet? Writing adds {naira(s.script_writing_price_per_block_naira)} per {s.block_minutes} minutes.</li>}
-            <li>Your first {s.block_minutes} minutes are ready in about {firstDays} days.</li>
+            <li>Short films start at {lengthWords(s.min_order_minutes)}. Every order costs at least {naira(minCharge)}, which covers up to {s.min_billable_minutes} minutes.</li>
+            <li>Anything up to {s.turnaround_base_minutes} minutes is ready in {firstDays} days. Each extra {s.turnaround_step_minutes} minutes adds {extraDay}.</li>
           </ul>
           <Link to="/pricing" className="text-link">Full pricing and monthly plans <ArrowUpRight size={15} /></Link>
         </div>
@@ -272,7 +275,7 @@ export default function Home() {
         <div className="faq-list" data-reveal="right">
           <Faq q="I don't have a script. Can you still help?">Yes. Describe your idea in a few lines, who it's about and how it should feel, and we write the script for you.{s.script_writing_price_per_block_naira !== null && ` Writing costs ${naira(s.script_writing_price_per_block_naira)} per ${s.block_minutes} minutes on top of production.`}</Faq>
           <Faq q="Can I pay from outside Nigeria?">Yes. You pay in naira with a Visa or Mastercard issued anywhere, or by Nigerian bank transfer. Your bank converts the amount, so the pound and dollar figures we show are only a guide.</Faq>
-          <Faq q="How long does it take?">About {firstDays} days for {s.block_minutes} minutes, plus about {s.turnaround_days_per_block} days for every extra {s.block_minutes} minutes. Your quote shows the exact date.</Faq>
+          <Faq q="How long does it take?">{firstDays} days for anything up to {s.turnaround_base_minutes} minutes, from a 30-second ad to a 15-minute episode. Each extra {s.turnaround_step_minutes} minutes adds {extraDay}, so 30 minutes takes {calculateQuote({ minutes: 30, source: 'client_script' }, config).days} days. Your quote shows the exact date.</Faq>
           <Faq q="Do I need to be technical?">No. If you can write or describe your story, we handle the rest. You don't need to learn any AI tools.</Faq>
           <Faq q="What can you make?">Short films, series and soap opera episodes, ads, music videos, animated stories and YouTube content. Any aspect ratio, including 9:16 for TikTok and Reels.</Faq>
           <Faq q="Will the film match my script exactly?">Mostly, yes. Sometimes AI can't produce a scene well, or a tool refuses some content. When that happens we may rewrite those parts so the story still flows, and we tell you what we changed.</Faq>

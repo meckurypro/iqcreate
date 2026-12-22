@@ -67,6 +67,7 @@ export default function NewProject() {
     if (source === 'client_script' && inputMode === 'upload' && !file) { setError('Please choose your script file.'); return }
     if (source === 'idea' && form.idea_summary.trim().length < 20) { setError('Tell us a bit more about your idea.'); return }
     if (!estMinutes) { setError('How long should the finished video be? Add the number of minutes.'); return }
+    if (isPlan && estMinutes < s.block_minutes) { setError(`Monthly plans start at ${s.block_minutes} minutes a month. For less, send a one-off project.`); return }
     if (!accepted) { setError('Please tick the box to confirm you understand how we adapt scripts.'); return }
 
     setBusy(true); setError('')
@@ -147,10 +148,10 @@ export default function NewProject() {
               <button type="button" className={orderType === 'plan' ? 'on' : ''} onClick={() => setOrderType('plan')}>Every month</button>
             </div>}
             {isPlan ? <div className="f-row">
-              <label className="f"><span>Minutes of video each month</span><input type="number" min={1} max={s.max_monthly_minutes} value={form.monthly_minutes} onChange={e => set('monthly_minutes', e.target.value)} /></label>
-              <label className="f"><span>Number of months</span><select value={form.plan_months} onChange={e => set('plan_months', e.target.value)}>{[1, 2, 3, 6, 12].map(m => <option key={m} value={m}>{m}</option>)}</select></label>
+              <label className="f"><span>Minutes of video each month</span><input type="number" min={s.block_minutes} max={s.max_monthly_minutes} value={form.monthly_minutes} onChange={e => set('monthly_minutes', e.target.value)} /></label>
+              <label className="f"><span>Number of months</span><select value={form.plan_months} onChange={e => set('plan_months', e.target.value)}>{[1, 3, 6, 12].map(m => <option key={m} value={m}>{m} {m === 1 ? 'month' : 'months'}, paid upfront</option>)}</select></label>
             </div> : <div className="f-row">
-              <label className="f"><span>Total length in minutes</span><input type="number" min={1} max={100000} step="0.5" value={form.target_minutes} onChange={e => set('target_minutes', e.target.value)} placeholder={source === 'client_script' ? 'Leave empty to estimate from the script' : 'e.g. 15'} /></label>
+              <label className="f"><span>Total length in minutes</span><input type="number" min={s.min_order_minutes} max={100000} step="0.5" value={form.target_minutes} onChange={e => set('target_minutes', e.target.value)} placeholder={source === 'client_script' ? 'Leave empty to estimate from the script' : 'e.g. 15'} /></label>
               <label className="f"><span>How many separate videos?</span><input type="number" min={1} max={1000} value={form.video_count} onChange={e => set('video_count', e.target.value)} /></label>
             </div>}
             <small className="hint">Add up all the videos. Four 15-minute episodes is 60 minutes.</small>
