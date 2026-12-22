@@ -4,9 +4,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ArrowUpRight, ChevronDown, Play } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, FileText, Play } from 'lucide-react'
 import QuoteCalculator from '../components/QuoteCalculator'
-import { approxForeign, naira, useConfig } from '../settings'
+import { approxForeign, calculateQuote, naira, useConfig } from '../settings'
 import type { Sample } from '../settings'
 import { useAuth } from '../auth'
 import { whatsappLink } from '../lib'
@@ -32,6 +32,42 @@ const GENRES = [
 ]
 
 const pad = (n: number) => String(Math.floor(n)).padStart(2, '0')
+
+/** What we make, scrolling past like end credits. */
+const FORMATS = ['Short films', 'Web series', 'Soap opera episodes', 'Music videos', 'Brand ads', 'Animated stories', 'YouTube shows', 'Documentaries', 'Wedding and family stories', 'Church and event films']
+
+function FormatStrip() {
+  return <div className="formats" aria-label="What we make">
+    <div className="formats-track">{[...FORMATS, ...FORMATS].map((f, i) => <span key={i} aria-hidden={i >= FORMATS.length}>{f}</span>)}</div>
+  </div>
+}
+
+/** The production desk: a script page, the monitor mid-playback and the quote, floating like props on set. */
+function ProductionDesk({ price, minutes, days }: { price: string; minutes: number; days: number }) {
+  return <div className="desk" aria-hidden="true">
+    <div className="desk-glow" />
+    <div className="desk-monitor">
+      <img src={img('photo-1485846234645-a62644f84728', 1100)} alt="" loading="lazy" />
+      <div className="desk-monitor-shade" />
+      <span className="desk-play"><Play size={20} fill="currentColor" /></span>
+      <div className="desk-progress"><span>Scene 4 of 9</span><Timecode /><div><i /></div></div>
+    </div>
+    <div className="desk-script">
+      <div className="desk-script-top"><FileText size={14} /> script.pdf</div>
+      <p className="slug">INT. LAGOS APARTMENT - NIGHT</p>
+      <p className="action">Rain on the window. ADA (30s) counts the last of the wedding money twice.</p>
+      <p className="char">ADA</p>
+      <p className="line">If Mama asks, tell her we're coming home for Christmas.</p>
+      <i /><i />
+    </div>
+    <div className="desk-quote">
+      <div className="desk-quote-row"><span>Your quote</span><span className="desk-ok"><Check size={12} /> Confirmed</span></div>
+      <strong>{price}</strong>
+      <small>{minutes} minutes · ready in about {days} days</small>
+      <span className="desk-approve">Approve and pay</span>
+    </div>
+  </div>
+}
 
 /** A running timecode, like the one on a monitor during a take. */
 function Timecode() {
@@ -122,6 +158,7 @@ export default function Home() {
   const start = session ? '/dashboard/new' : '/signup'
   const rounds = s.revisions_included === 1 ? 'one round' : `${s.revisions_included} rounds`
   const firstDays = s.turnaround_base_days + s.turnaround_days_per_block
+  const first = calculateQuote({ minutes: s.block_minutes, source: 'client_script' }, config)
   const foreign = approxForeign(s.block_price_naira, s).replace(/^≈\s*/, '').replace(' · ', ' or ')
 
   const scenes = [
@@ -149,6 +186,7 @@ export default function Home() {
         </div>
         <p className="opening-fine" data-reveal style={delay(340)}>From {naira(s.block_price_naira)} per {s.block_minutes} minutes, about {foreign}. You pay nothing until you approve your quote.</p>
       </div>
+      <FormatStrip />
     </section>
 
     <section className="act" id="reel">
@@ -167,13 +205,16 @@ export default function Home() {
 
     <section className="act act-paper" id="how">
       <div className="container">
-        <header className="act-head" data-reveal>
-          <span className="act-no">02</span>
-          <div>
-            <h2 className="act-title">From idea to premiere</h2>
-            <p className="act-sub">Four scenes. You only appear in the first and the last.</p>
-          </div>
-        </header>
+        <div className="how-top">
+          <header className="act-head" data-reveal>
+            <span className="act-no">02</span>
+            <div>
+              <h2 className="act-title">From idea to premiere</h2>
+              <p className="act-sub">Four scenes. You only appear in the first and the last.</p>
+            </div>
+          </header>
+          <div data-reveal="scale" style={delay(150)}><ProductionDesk price={naira(first.total)} minutes={s.block_minutes} days={first.days} /></div>
+        </div>
         <ol className="scenes">
           {scenes.map((x, n) => <li key={x.title} data-reveal="cut" style={delay(n * 110)}>
             <span className="scene-label">Scene {n + 1}</span>

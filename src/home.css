@@ -143,6 +143,69 @@
 .scenes h3 { font: 400 28px/1.1 var(--display); letter-spacing: -.015em; margin: 16px 0 12px; }
 .scenes p { margin: 0; font-size: 15.5px; line-height: 1.7; color: var(--ink-2); }
 
+
+/* ---------- Formats strip (scrolls past like credits) ---------- */
+.formats {
+  margin-top: 64px; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); overflow: hidden; padding: 22px 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+.formats-track { display: flex; width: max-content; animation: credits 48s linear infinite; }
+.formats:hover .formats-track { animation-play-state: paused; }
+.formats-track span {
+  display: inline-flex; align-items: center; gap: 34px; padding-right: 34px; white-space: nowrap;
+  font: italic 380 clamp(24px, 2.6vw, 34px)/1 var(--display); letter-spacing: -.01em; color: var(--ink);
+}
+.formats-track span::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px rgba(242, 162, 58, .8); }
+@keyframes credits { to { transform: translateX(-50%); } }
+
+/* ---------- Production desk (film props) ---------- */
+.how-top { display: grid; grid-template-columns: 1fr 1.05fr; gap: 56px; align-items: center; margin-bottom: 64px; }
+.how-top .act-head { margin-bottom: 0; }
+.desk { position: relative; aspect-ratio: 1 / .8; max-width: 580px; margin-left: auto; }
+.desk-glow { position: absolute; inset: 8% 4% 4% 14%; border-radius: 50%; background: radial-gradient(closest-side, rgba(242, 162, 58, .45), transparent); filter: blur(24px); animation: glow 9s ease-in-out infinite alternate; }
+@keyframes glow { to { transform: translate(-4%, 3%) scale(1.06); opacity: .8; } }
+.desk-monitor {
+  position: absolute; top: 10%; left: 12%; right: 0; aspect-ratio: 16 / 9.6; border-radius: 6px; overflow: hidden; background: var(--night);
+  border: 6px solid #1b1510; box-shadow: 0 30px 60px -18px rgba(23, 18, 14, .45);
+  transform: rotate(-1.2deg); animation: propA 8s ease-in-out infinite;
+}
+.desk-monitor img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.9) sepia(.15) contrast(1.05); }
+.desk-monitor-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(14, 10, 6, .7), transparent 55%); }
+.desk-play { position: absolute; top: 50%; left: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .94); color: var(--ink); }
+.desk-play::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .7); animation: ring 2.6s ease-out infinite; }
+@keyframes ring { 0% { transform: scale(.85); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+.desk-progress { position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; color: #fff; font: 600 10.5px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; }
+.desk-progress .tc { opacity: .75; }
+.desk-progress div { flex-basis: 100%; margin-top: 9px; height: 3px; background: rgba(255, 255, 255, .25); overflow: hidden; }
+.desk-progress i { display: block; height: 100%; width: 40%; background: var(--accent-2); animation: take 6s var(--ease) infinite; }
+@keyframes take { 0% { width: 16%; } 75%, 100% { width: 80%; } }
+.desk-script {
+  position: absolute; top: 0; left: 0; width: 47%; padding: 16px 18px 18px; background: #fffdf8; border-radius: 3px;
+  box-shadow: 0 1px 0 var(--line), 0 24px 44px -16px rgba(23, 18, 14, .35);
+  font-family: 'Courier Prime', 'Courier New', monospace; color: var(--ink);
+  transform: rotate(-4deg); animation: propB 9s ease-in-out infinite;
+}
+.desk-script-top { display: flex; align-items: center; gap: 6px; font: 600 11px var(--sans); color: var(--muted); margin-bottom: 12px; padding-bottom: 9px; border-bottom: 1px dashed var(--line-2); }
+.desk-script-top svg { color: var(--accent-ink); }
+.desk-script p { margin: 0 0 8px; font-size: 10.5px; line-height: 1.45; }
+.desk-script .slug { font-weight: 700; letter-spacing: .02em; }
+.desk-script .char { text-align: center; margin: 10px 0 2px; font-weight: 700; }
+.desk-script .line { padding: 0 12%; text-align: center; }
+.desk-script i { display: block; height: 6px; border-radius: 2px; background: var(--surface-3); margin-top: 7px; width: 90%; }
+.desk-script i + i { width: 64%; }
+.desk-quote {
+  position: absolute; right: 4%; bottom: 0; width: 50%; padding: 16px; background: var(--surface); border-radius: 12px; border: 1px solid var(--line);
+  box-shadow: 0 24px 44px -16px rgba(23, 18, 14, .35); transform: rotate(2.4deg); animation: propC 10s ease-in-out infinite;
+}
+.desk-quote-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); font-weight: 600; }
+.desk-ok { display: inline-flex; align-items: center; gap: 4px; color: var(--green); background: var(--green-soft); padding: 3px 8px; border-radius: 999px; font-size: 11px; }
+.desk-quote strong { display: block; font: 380 32px/1 var(--display); letter-spacing: -.02em; margin: 10px 0 4px; }
+.desk-quote small { display: block; color: var(--muted); font-size: 12px; }
+.desk-approve { display: block; margin-top: 12px; text-align: center; padding: 10px; border-radius: 8px; background: var(--cta); color: #fff; font-size: 13px; font-weight: 700; }
+@keyframes propA { 0%, 100% { transform: rotate(-1.2deg) translateY(0); } 50% { transform: rotate(-1.2deg) translateY(-7px); } }
+@keyframes propB { 0%, 100% { transform: rotate(-4deg) translateY(0); } 50% { transform: rotate(-3deg) translateY(-11px); } }
+@keyframes propC { 0%, 100% { transform: rotate(2.4deg) translateY(0); } 50% { transform: rotate(1.4deg) translateY(-9px); } }
+
 /* ---------- Pricing ---------- */
 .price-stage { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; }
 .big-rate { margin: 0; }
@@ -194,6 +257,8 @@
 
 /* ---------- Responsive ---------- */
 @media (max-width: 960px) {
+  .how-top { grid-template-columns: 1fr; gap: 40px; }
+  .desk { margin: 0 auto; width: 100%; }
   .scenes { grid-template-columns: 1fr 1fr; gap: 40px 32px; }
   .price-stage, .faq-wrap { grid-template-columns: 1fr; gap: 48px; }
   .opening-foot-grid { grid-template-columns: 1fr; }
@@ -218,6 +283,18 @@
   .reel-track { padding-inline: 18px; scroll-padding-inline: 18px; gap: 14px; }
   .reel-card { flex-basis: 72vw; }
   .reel-nav { display: none; }
+  .formats { margin-top: 44px; padding: 18px 0; }
+  .how-top { margin-bottom: 44px; }
+  .desk { aspect-ratio: 1 / 1.02; }
+  .desk-monitor { top: 24%; left: 4%; right: 0; }
+  .desk-play { left: 70%; top: 40%; width: 48px; height: 48px; margin: -24px 0 0 -24px; }
+  .desk-script p { font-size: 9px; }
+  .desk-script { padding: 12px 12px 14px; width: 52%; }
+  .desk-quote { padding: 12px; width: 52%; right: 0; }
+  .desk-quote small { font-size: 11px; }
+  .desk-quote-row { font-size: 11px; }
+  .desk-quote strong { font-size: 25px; }
+  .desk-approve { padding: 8px; font-size: 12px; }
   .scenes { grid-template-columns: 1fr; gap: 34px; }
   .scenes h3 { font-size: 26px; }
   .terms { grid-template-columns: 1fr; }
@@ -230,7 +307,7 @@
   .closing p { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .grain { animation: none; }
+  .grain, .formats-track, .desk-monitor, .desk-script, .desk-quote, .desk-glow { animation: none; }
   .shot-media.on { animation: none; transform: none; }
   .reveal-on [data-reveal="cut"] > * { clip-path: none; transform: none; }
 }
