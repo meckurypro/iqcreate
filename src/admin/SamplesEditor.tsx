@@ -7,6 +7,8 @@ import { clearConfigCache, fetchConfig } from '../settings'
 import type { Sample } from '../settings'
 import { SamplePlayer, embedUrl } from '../components/Samples'
 import { clockLength, videoDuration } from '../videoLength'
+import TrimPanel from './TrimPanel'
+import type { Trim } from './TrimPanel'
 
 const BUCKET = 'iq-create-samples'
 const ratios = ['16:9', '9:16', '1:1', '4:5', '4:3', '2.39:1']
@@ -52,6 +54,9 @@ export default function SamplesEditor() {
   const [form, setForm] = useState({ title: '', category: '', description: '', link: '', aspect: '16:9' })
   const [file, setFile] = useState<File | null>(null)
   const [poster, setPoster] = useState<File | null>(null)
+  const [fileLength, setFileLength] = useState(0)
+  const [trim, setTrim] = useState<Trim>(null)
+  const [cutting, setCutting] = useState('')
   const set = (k: keyof typeof form, v: string) => setForm(f => ({ ...f, [k]: v }))
 
   const load = useCallback(async () => {
@@ -74,11 +79,12 @@ export default function SamplesEditor() {
   useEffect(() => { void load() }, [load])
 
   async function pickFile(f: File | null) {
-    setFile(f); setErr('')
+    setFile(f); setErr(''); setTrim(null); setFileLength(0)
     if (!f) return
     if (f.size > 50 * 1024 * 1024) setMsg('This file is over 50 MB. If the upload fails, raise the upload limit in Supabase Storage settings or use a YouTube or Drive link.')
     const info = await inspectVideo(f)
     set('aspect', info.ratio)
+    setFileLength(info.seconds ?? (await videoDuration(f)) ?? 0)
   }
 
   async function add() {
@@ -93,12 +99,20 @@ export default function SamplesEditor() {
       let duration_seconds: number | null = null
       const folder = crypto.randomUUID()
       if (file) {
-        video_path = `${folder}/${safeName(file.name)}`
-        const up = await supabase.storage.from(BUCKET).upload(video_path, file, { contentType: file.type || 'video/mp4' })
+        let upload = file
+        if (trim) {
+          setCutting('Loading the trimmer…')
+          const { trimVideo } = await import('./trimVideo')
+          setCutting('Trimming…')
+          upload = await trimVideo(file, trim.start, trim.length, part => setCutting(`Trimming… ${Math.round(part * 100)}%`))
+          setCutting('')
+        }
+        video_path = `${folder}/${safeName(upload.name)}`
+        const up = await supabase.storage.from(BUCKET).upload(video_path, upload, { contentType: upload.type || 'video/mp4' })
         if (up.error) throw up.error
         video_url = supabase.storage.from(BUCKET).getPublicUrl(video_path).data.publicUrl
-        const info = await inspectVideo(file)
-        duration_seconds = info.seconds ?? await videoDuration(file)
+        const info = await inspectVideo(upload)
+        duration_seconds = info.seconds ?? await videoDuration(upload)
         const posterBlob = poster ?? info.poster
         if (posterBlob) {
           poster_path = `${folder}/poster.jpg`
@@ -121,10 +135,10 @@ export default function SamplesEditor() {
         video_url, video_path, poster_url, poster_path, aspect_ratio: form.aspect, sort_order: order, is_active: true, duration_seconds,
       })
       if (ins.error) throw ins.error
-      setForm({ title: '', category: '', description: '', link: '', aspect: '16:9' }); setFile(null); setPoster(null)
+      setForm({ title: '', category: '', description: '', link: '', aspect: '16:9' }); setFile(null); setPoster(null); setTrim(null); setFileLength(0)
       setMsg('Sample added. It shows on the home page and the Samples page now.')
       await load()
-    } catch (e) { setErr(errorText(e)) } finally { setBusy('') }
+    } catch (e) { setErr(errorText(e)) } finally { setBusy(''); setCutting('') }
   }
 
   async function update(sm: Sample, values: Partial<Sample>) {
@@ -177,8 +191,9 @@ export default function SamplesEditor() {
           <small>Uploaded videos get one taken from the film if you skip this.</small>
         </div>
       </div>
+      {file && fileLength > 0 && <TrimPanel file={file} duration={fileLength} trim={trim} onChange={setTrim} />}
       {form.link && !file && !embedUrl(form.link) && <p className="adm-muted">This link will play as a direct video file. Use a YouTube, Vimeo or Drive link, or a link that ends in .mp4.</p>}
-      <div className="adm-actions"><button type="button" className="adm-btn" disabled={!!busy} onClick={() => void add()}>{busy === 'add' ? <><LoaderCircle className="spin" size={14} /> Uploading…</> : 'Add sample'}</button></div>
+      <div className="adm-actions"><button type="button" className="adm-btn" disabled={!!busy} onClick={() => void add()}>{busy === 'add' ? <><LoaderCircle className="spin" size={14} /> {cutting || 'Uploading…'}</> : 'Add sample'}</button></div>
       {msg && <div className="adm-msg-ok" style={{ marginTop: 10 }}>{msg}</div>}
       {err && <div className="adm-msg-error" style={{ marginTop: 10 }}>{err}</div>}
     </div>

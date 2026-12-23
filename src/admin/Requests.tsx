@@ -8,6 +8,7 @@ import type { VideoPlan } from '../settings'
 import PlanEditor from '../components/PlanEditor'
 import FilmTotal from '../components/FilmTotal'
 import { ClientFilesAdmin } from '../components/ClientFiles'
+import { ReferencesAdmin } from '../components/References'
 import { clockLength, videoDuration } from '../videoLength'
 
 type Profile = { id: string; full_name: string; phone: string; country: string; company: string; email: string }
@@ -210,6 +211,7 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
       </div>
     </div>}
 
+    <ReferencesAdmin projectId={p.id} />
     <ClientFilesAdmin projectId={p.id} />
 
     <div className="adm-card">

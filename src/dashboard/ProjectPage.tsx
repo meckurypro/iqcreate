@@ -11,6 +11,7 @@ import StatusBadge from './StatusBadge'
 import { useAuth } from '../auth'
 import FilmTotal from '../components/FilmTotal'
 import { ClientFilesCard } from '../components/ClientFiles'
+import { ReferencesCard } from '../components/References'
 import { clockLength } from '../videoLength'
 
 const flow: ProjectStatus[] = ['in_review', 'quoted', 'paid', 'in_production', 'delivered']
@@ -185,6 +186,8 @@ export default function ProjectPage() {
             <p>{p.estimate_minutes ? `${minutesLabel(Number(p.estimate_minutes))}${p.order_type === 'plan' ? ' a month' : ''}` : ''}{p.estimate_naira ? ` · about ${naira(p.estimate_naira)} (${approxForeign(p.estimate_naira, s)})` : ''}{p.estimate_days ? ` · about ${p.estimate_days} days` : ''}</p>
             <p className="muted">We'll confirm the final figures after reading your script. You don't pay anything until you approve the quote.</p>
           </div>}
+
+          {['in_review', 'quoted', 'paid', 'in_production', 'delivered'].includes(p.status) && <ReferencesCard projectId={p.id} locked={p.status === 'delivered'} />}
 
           <div className="card brief">
             <span className="eyebrow">YOUR BRIEF</span>
