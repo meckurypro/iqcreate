@@ -8,6 +8,7 @@ import { approxForeign, dayDate, minutesLabel, naira, quoteOrder, timingLabel, u
 import type { VideoPlan } from '../settings'
 import PlanEditor from '../components/PlanEditor'
 import StatusBadge from './StatusBadge'
+import { useAuth } from '../auth'
 import FilmTotal from '../components/FilmTotal'
 import { ClientFilesCard } from '../components/ClientFiles'
 import { clockLength } from '../videoLength'
@@ -16,6 +17,8 @@ const flow: ProjectStatus[] = ['in_review', 'quoted', 'paid', 'in_production', '
 
 export default function ProjectPage() {
   const { id } = useParams()
+  const { session } = useAuth()
+  const userId = session?.user.id
   const location = useLocation()
   const [params, setParams] = useSearchParams()
   const { config } = useConfig()
@@ -32,16 +35,17 @@ export default function ProjectPage() {
   const justSent = Boolean((location.state as { justSent?: boolean } | null)?.justSent)
 
   const load = useCallback(async () => {
-    if (!supabase || !id) return
-    const { data, error } = await supabase.from('iq_create_projects').select('*').eq('id', id).maybeSingle()
+    if (!supabase || !id || !userId) return
+    // Only the signed-in person's own project. Team accounts open other clients' projects in admin.
+    const { data, error } = await supabase.from('iq_create_projects').select('*').eq('id', id).eq('client_id', userId).maybeSingle()
     if (error) { setError(errorText(error)); return }
-    if (!data) { setError('We could not find this project.'); return }
+    if (!data) { setError('We could not find this project in your account. If you are on the IQ Create team, open it from the admin page.'); return }
     setProject(data as Project)
     if (data.paid_at) {
       const d = await supabase.from('iq_create_deliverables').select('*').eq('project_id', id).order('created_at')
       setFiles((d.data ?? []) as Deliverable[])
     }
-  }, [id])
+  }, [id, userId])
 
   useEffect(() => { void load() }, [load])
 

@@ -23,11 +23,13 @@ export default function Dashboard() {
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [error, setError] = useState('')
 
+  const userId = session?.user.id
   useEffect(() => {
-    if (!supabase) return
-    supabase.from('iq_create_projects').select('*').order('created_at', { ascending: false })
+    if (!supabase || !userId) return
+    // Team accounts can read every project, so the client page must ask for the signed-in person's own.
+    supabase.from('iq_create_projects').select('*').eq('client_id', userId).order('created_at', { ascending: false })
       .then(({ data, error }) => { if (error) setError(errorText(error)); else setProjects(data as Project[]) })
-  }, [])
+  }, [userId])
 
   const name = String(session?.user.user_metadata?.full_name ?? '').split(' ')[0]
 
