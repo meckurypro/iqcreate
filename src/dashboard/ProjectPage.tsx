@@ -162,7 +162,7 @@ export default function ProjectPage() {
             </div>}
             {planMsg && <div className="form-ok">{planMsg}</div>}
             <button type="button" className="button button-primary button-big" onClick={pay} disabled={payBusy || Boolean(draft)}>{payBusy ? <><LoaderCircle className="spin" size={16} /> Opening Paystack…</> : `Approve and pay ${naira(amount)}`}</button>
-            <p className="calc-foot">{draft ? 'Save or drop your changes first. ' : ''}Secure payment by Paystack. Cards from any country are charged in naira; your bank converts it.</p>
+            <p className="calc-foot">{draft ? 'Save or drop your changes first. ' : ''}Secure payment by Paystack. Cards from any country are charged in naira; your bank converts it. Paying means you accept our <Link to="/terms" className="quiet-inline">terms</Link> and <Link to="/refunds" className="quiet-inline">refund policy</Link>.</p>
           </div>}
 
           {(p.status === 'paid' || p.status === 'in_production') && <div className="card">

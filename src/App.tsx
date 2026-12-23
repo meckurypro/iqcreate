@@ -7,7 +7,7 @@ import Pricing from './pages/Pricing'
 import Services from './pages/Services'
 import SamplesPage from './pages/SamplesPage'
 import AuthPage from './pages/AuthPage'
-import { Privacy, Terms } from './pages/Legal'
+import { Privacy, Refunds, Terms } from './pages/Legal'
 import RequireAuth from './dashboard/RequireAuth'
 
 // Dashboard and admin load on demand so the public pages stay light.
@@ -40,6 +40,8 @@ export default function App() {
       <Route path="process" element={<Navigate to="/#how" replace />} />
       <Route path="contact" element={<Navigate to="/#faq" replace />} />
       <Route path="privacy" element={<Privacy />} />
+      <Route path="refunds" element={<Refunds />} />
+      <Route path="refund-policy" element={<Navigate to="/refunds" replace />} />
       <Route path="terms" element={<Terms />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>

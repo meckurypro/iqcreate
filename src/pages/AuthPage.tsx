@@ -82,7 +82,7 @@ export default function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
           ? <>Already have an account? <Link to="/signin" state={location.state}>Sign in</Link></>
           : <>New here? <Link to="/signup" state={location.state}>Create an account</Link> · <button type="button" className="link-btn" onClick={reset}>Forgot password</button></>}
       </p>
-      {mode === 'signup' && <p className="auth-small">By creating an account you agree to our <Link to="/terms">terms</Link> and <Link to="/privacy">privacy policy</Link>.</p>}
+      {mode === 'signup' && <p className="auth-small">By creating an account you agree to our <Link to="/terms">terms</Link>, <Link to="/privacy">privacy policy</Link> and <Link to="/refunds">refund policy</Link>.</p>}
     </div>
   </section>
 }

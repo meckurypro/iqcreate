@@ -274,8 +274,8 @@ export default function Home() {
         <dl className="terms">
           <div data-reveal style={delay(0)}><dt>Your script may be adapted</dt><dd>{s.adaptation_notice}</dd></div>
           <div data-reveal style={delay(80)}><dt>Changes after delivery</dt><dd>{s.revisions_included === 0 ? 'Changes after delivery are quoted separately.' : `${rounds[0].toUpperCase()}${rounds.slice(1)} of changes is included. Bigger changes, like a new storyline, are quoted separately.`}</dd></div>
-          <div data-reveal style={delay(160)}><dt>If we can't make it</dt><dd>If we decide we can't produce your script after you pay, we refund you in full. Once production starts, you can cancel and get back the part of the work we haven't done.</dd></div>
-          <div data-reveal style={delay(240)}><dt>You own the film</dt><dd>When the project is paid in full, the finished film is yours to publish and sell. You must own or have permission for your script, music and any real people in it.</dd></div>
+          <div data-reveal style={delay(160)}><dt>If we can't make it</dt><dd>If we decide we can't produce your script after you pay, we refund you in full. Once production starts, you can cancel and get back the part of the work we haven't done. <Link to="/refunds" className="quiet-inline">Refund policy</Link></dd></div>
+          <div data-reveal style={delay(240)}><dt>You own the film</dt><dd>When the project is paid in full, the finished film is yours to publish and sell. You must own or have permission for your script, music and any real people in it. <Link to="/terms" className="quiet-inline">Terms</Link></dd></div>
         </dl>
       </div>
     </section>

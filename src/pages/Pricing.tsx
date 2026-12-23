@@ -1,4 +1,5 @@
 // src/pages/Pricing.tsx
+import { Link } from 'react-router-dom'
 import QuoteCalculator from '../components/QuoteCalculator'
 import { approxForeign, calculateQuote, deliveryDays, lengthWords, minimumCharge, naira, quoteOrder, timingLabel, useConfig } from '../settings'
 
@@ -60,7 +61,7 @@ export default function Pricing() {
           <ul className="price-points">
             <li>You pay for the whole order upfront, before production starts.</li>
             <li>Every video still needs its minimum production time, so the fastest day you can pick depends on how much is due by then.</li>
-            <li>If you cancel, we refund the videos we haven't started, minus the discount you received on videos already delivered.</li>
+            <li>If you cancel, we refund the videos we haven't started, minus the discount you received on videos already delivered. <Link to="/refunds" className="quiet-inline">Refund policy</Link></li>
             <li>Pound and dollar figures are approximate. You are charged in naira.</li>
           </ul>
         </div>

@@ -5,6 +5,7 @@ import { ArrowRight, LogOut, Menu, X } from 'lucide-react'
 import { whatsappLink } from '../lib'
 import { signOut, useAuth } from '../auth'
 import { useScrolled, useScrollReveal } from '../motion'
+import BrandMark from './Brand'
 
 const links = [
   { to: '/#how', label: 'How it works' },
@@ -44,7 +45,7 @@ export default function Layout() {
     <header className={scrolled || open ? 'site-header scrolled' : 'site-header'}>
       <div className="nav-wrap container">
         <Link to="/" className="brand" onClick={close} aria-label="IQ Create home">
-          <span className="brand-mark">IQ<span>.</span></span><span className="brand-name">CREATE</span>
+          <BrandMark />
         </Link>
         <nav className="desktop-nav" aria-label="Main navigation">
           {links.map(link => <Link key={link.to} to={link.to} className="nav-link">{link.label}</Link>)}
@@ -58,11 +59,11 @@ export default function Layout() {
     <main><Outlet /></main>
     <footer className="footer">
       <div className="container footer-top">
-        <div><Link to="/" className="brand footer-brand"><span className="brand-mark">IQ<span>.</span></span><span className="brand-name">CREATE</span></Link><p className="footer-line">Your story, made into a film.</p></div>
+        <div><Link to="/" className="brand footer-brand"><BrandMark /></Link><p className="footer-line">Your story, made into a film.</p></div>
         <div className="footer-links"><Link to="/pricing">Pricing</Link><Link to="/services">What we make</Link><Link to="/samples">Samples</Link><Link to="/#faq">FAQ</Link>{session ? <><Link to="/dashboard">My projects</Link><button type="button" className="footer-signout" onClick={() => void leave()}>Sign out</button></> : <><Link to="/signin">Sign in</Link><Link to="/signup">Create account</Link></>}</div>
         <div className="footer-contact"><span className="eyebrow">QUESTIONS?</span><a href={whatsappLink()} target="_blank" rel="noreferrer">Chat on WhatsApp</a><span>+234 816 246 5247</span></div>
       </div>
-      <div className="container footer-bottom"><span>© {new Date().getFullYear()} IQ Create. A PromptIQ company.</span><div><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/admin" className="footer-admin">Team</Link></div></div>
+      <div className="container footer-bottom"><span>© {new Date().getFullYear()} IQ Create. A PromptIQ company.</span><div><Link to="/terms">Terms</Link><Link to="/privacy">Privacy</Link><Link to="/refunds">Refunds</Link><Link to="/admin" className="footer-admin">Team</Link></div></div>
     </footer>
   </>
 }

@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, LoaderCircle, LogOut } from 'lucide-react'
 import GoogleButton from '../components/GoogleButton'
+import BrandMark from '../components/Brand'
 import '../admin/admin.css'
 import PasswordInput from '../components/PasswordInput'
 import { useAdmin } from '../admin/useAdmin'
@@ -38,7 +39,7 @@ export default function Admin() {
   }
 
   const header = <header className="adm-header">
-    <Link to="/" className="brand" aria-label="IQ Create home"><span className="brand-mark">IQ<span>.</span></span><span className="brand-name">ADMIN</span></Link>
+    <Link to="/" className="brand" aria-label="IQ Create home"><BrandMark word="ADMIN" /></Link>
     <div className="adm-header-right">
       <Link to="/" className="adm-link">View site <ArrowUpRight size={13}/></Link>
       {(admin.status === 'admin' || admin.status === 'denied') && <button type="button" className="adm-link" onClick={() => void admin.signOut()}><LogOut size={13}/> Sign out</button>}
