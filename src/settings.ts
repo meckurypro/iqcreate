@@ -34,6 +34,15 @@ export type Settings = {
   approx_ngn_per_gbp: number
   approx_ngn_per_usd: number
   adaptation_notice: string
+  // Effort: duration sets the price, then these add to it.
+  cast_included: number // main characters included before each one adds cast_price_naira
+  cast_price_naira: number // per main character needing a character sheet
+  styled_scenes_included: number
+  styled_scene_price_naira: number // per scene where people are styled
+  locations_included: number
+  location_price_naira: number // per location that needs styling
+  thumbnail_price_naira: number // per thumbnail beyond the free ones
+  free_thumbnail_every_naira: number // one free thumbnail for every this much of the job's total
 }
 
 export type Pair = [number, number]
@@ -69,6 +78,14 @@ export const defaultSettings: Settings = {
   revisions_included: 1,
   approx_ngn_per_gbp: 1860,
   approx_ngn_per_usd: 1400,
+  cast_included: 2,
+  cast_price_naira: 3000,
+  styled_scenes_included: 4,
+  styled_scene_price_naira: 1000,
+  locations_included: 2,
+  location_price_naira: 2000,
+  thumbnail_price_naira: 1000,
+  free_thumbnail_every_naira: 70000,
   adaptation_notice: "We may adapt parts of your script for continuity, or where AI can't produce a scene well. If we do, we'll tell you what changed, so the finished film may not match your script word for word.",
 }
 
@@ -127,6 +144,14 @@ export function toSettings(row: Record<string, unknown>): Settings {
     approx_ngn_per_gbp: num(row.approx_ngn_per_gbp, d.approx_ngn_per_gbp),
     approx_ngn_per_usd: num(row.approx_ngn_per_usd, d.approx_ngn_per_usd),
     adaptation_notice: typeof row.adaptation_notice === 'string' && row.adaptation_notice ? row.adaptation_notice : d.adaptation_notice,
+    cast_included: num(row.cast_included, d.cast_included),
+    cast_price_naira: num(row.cast_price_naira, d.cast_price_naira),
+    styled_scenes_included: num(row.styled_scenes_included, d.styled_scenes_included),
+    styled_scene_price_naira: num(row.styled_scene_price_naira, d.styled_scene_price_naira),
+    locations_included: num(row.locations_included, d.locations_included),
+    location_price_naira: num(row.location_price_naira, d.location_price_naira),
+    thumbnail_price_naira: num(row.thumbnail_price_naira, d.thumbnail_price_naira),
+    free_thumbnail_every_naira: Math.max(1, num(row.free_thumbnail_every_naira, d.free_thumbnail_every_naira)),
   }
 }
 
@@ -235,12 +260,20 @@ const volumeDiscount = (minutes: number, s: Settings) => s.volume_discounts.filt
 
 export type VideoPlan = { minutes: number; days: number }
 export type VideoQuote = VideoPlan & { standardDays: number; fastestDays: number; percent: number; price: number } // percent: + rush, - discount
+/** What the script needs beyond its length: counts set by the team (or estimated from the script), and the thumbnail box. */
+export type Extras = { cast: number; scenes: number; locations: number; thumbnails: boolean }
+export type EffortLine = { label: string; count: number; included: number; charged: number; price: number }
+export type ThumbnailQuote = { count: number; free: number; charged: number; price: number }
 export type Quote = {
   minutes: number
   production: number // base production price, before timing
   writing: number | null // null = writing fee set after review
-  standard: number // production + writing at standard delivery
-  total: number
+  effort: number // characters, styled scenes and locations, before timing
+  effortLines: EffortLine[]
+  standard: number // production + writing + effort at standard delivery
+  thumbnails: ThumbnailQuote | null // null = no thumbnails asked for
+  job: number // the order after timing, before any thumbnail charge
+  total: number // job + thumbnail charge
   days: number // last delivery day
   videos: VideoQuote[]
   // older names, still read by some screens
@@ -250,14 +283,45 @@ export type Quote = {
   months: number
 }
 
+const whole = (n: unknown) => Math.max(0, Math.round(Number(n) || 0))
+
+/** Characters, styled scenes and locations beyond those included. Each adds its own price. */
+export function effortLines(extras: Extras | null | undefined, s: Settings): EffortLine[] {
+  if (!extras) return []
+  const line = (label: string, count: number, included: number, each: number): EffortLine => {
+    const c = whole(count), inc = whole(included)
+    const charged = Math.max(0, c - inc)
+    return { label, count: c, included: inc, charged, price: charged * Math.max(0, each) }
+  }
+  return [
+    line('Main characters', extras.cast, s.cast_included, s.cast_price_naira),
+    line('Scenes with styled people', extras.scenes, s.styled_scenes_included, s.styled_scene_price_naira),
+    line('Locations', extras.locations, s.locations_included, s.location_price_naira),
+  ]
+}
+
+/** One thumbnail per video. One is free for every free_thumbnail_every_naira of the job's total; the rest cost thumbnail_price_naira each. */
+export function thumbnailQuote(videoCount: number, jobTotal: number, s: Settings): ThumbnailQuote {
+  const count = Math.max(1, whole(videoCount))
+  const free = Math.min(count, Math.floor(Math.max(0, jobTotal) / Math.max(1, s.free_thumbnail_every_naira)))
+  const charged = count - free
+  return { count, free, charged, price: charged * Math.max(0, s.thumbnail_price_naira) }
+}
+
+/** Project kinds that can have a thumbnail. */
+export const thumbnailKinds = ['film', 'series']
+export const canHaveThumbnail = (kind: string | null | undefined) => thumbnailKinds.includes(kind ?? 'film')
+
 /** Price an order of one or more videos, each with its own delivery day (days after payment). */
-export function quoteOrder(opts: { videos: VideoPlan[]; source: 'client_script' | 'idea' }, config: Pick<SiteConfig, 'settings'>): Quote {
+export function quoteOrder(opts: { videos: VideoPlan[]; source: 'client_script' | 'idea'; extras?: Extras | null }, config: Pick<SiteConfig, 'settings'>): Quote {
   const s = config.settings
   const videos = opts.videos.map(v => ({ minutes: Math.max(s.min_order_minutes, Number(v.minutes) || 0), days: Math.round(Number(v.days) || 0) }))
   const minutes = videos.reduce((t, v) => t + v.minutes, 0)
   const production = basePrice(minutes, s)
   const writing = opts.source === 'idea' ? writingPrice(minutes, s) : 0
-  const standard = production + (writing ?? 0)
+  const lines = effortLines(opts.extras, s)
+  const effort = lines.reduce((t, l) => t + l.price, 0)
+  const standard = production + (writing ?? 0) + effort
   const volume = volumeDiscount(minutes, s)
   // Minutes due by each day decide how much time is fair for that day.
   const order = videos.map((v, i) => ({ ...v, i })).sort((a, b) => a.days - b.days)
@@ -277,13 +341,15 @@ export function quoteOrder(opts: { videos: VideoPlan[]; source: 'client_script' 
     const share = minutes ? standard * v.minutes / minutes : 0
     out[v.i] = { minutes: v.minutes, days, standardDays: std, fastestDays: fast, percent, price: share * (1 + percent / 100) }
   }
-  const total = round100(out.reduce((t, v) => t + v.price, 0))
+  const job = round100(out.reduce((t, v) => t + v.price, 0))
+  const thumbnails = opts.extras?.thumbnails ? thumbnailQuote(videos.length, job, s) : null
+  const total = job + (thumbnails?.price ?? 0)
   return {
-    minutes, production, writing, standard, total,
+    minutes, production, writing, effort, effortLines: lines, standard, thumbnails, job, total,
     days: Math.max(0, ...out.map(v => v.days)),
     videos: out.map(v => ({ ...v, price: round100(v.price) })),
     billableMinutes: minutes,
-    discountPercent: standard ? Math.round((1 - total / standard) * 100) : 0,
+    discountPercent: standard ? Math.round((1 - job / standard) * 100) : 0,
     perMonth: null,
     months: 1,
   }
@@ -302,9 +368,60 @@ export function planVideos(totalMinutes: number, count: number, lastDay: number 
 }
 
 /** Simple quote: one video, standard delivery unless days are given. */
-export function calculateQuote(opts: { minutes: number; source: 'client_script' | 'idea'; days?: number; months?: number; plan?: boolean }, config: Pick<SiteConfig, 'settings' | 'discounts'>): Quote {
+export function calculateQuote(opts: { minutes: number; source: 'client_script' | 'idea'; days?: number; months?: number; plan?: boolean; extras?: Extras | null }, config: Pick<SiteConfig, 'settings' | 'discounts'>): Quote {
   const m = Math.max(0, opts.minutes)
-  return quoteOrder({ videos: [{ minutes: m, days: opts.days ?? deliveryDays(m, config.settings) }], source: opts.source }, config)
+  return quoteOrder({ videos: [{ minutes: m, days: opts.days ?? deliveryDays(m, config.settings) }], source: opts.source, extras: opts.extras }, config)
+}
+
+// ---------------------------------------------------------------------------
+// Script analysis: a first count of main characters, scenes and locations.
+// The team checks and corrects these before sending the quote.
+// ---------------------------------------------------------------------------
+export type ScriptCounts = { cast: number; scenes: number; locations: number; found: { cast: boolean; scenes: boolean; locations: boolean } }
+
+const headingRe = /^\s*(?:\d+[.)]?\s*)?(INT\.?\s*\/\s*EXT|EXT\.?\s*\/\s*INT|I\/E|INT|EXT)[.\s:-]+(.*)$/i
+const sceneWordRe = /^\s*scene\s*\d+\b[\s.:-]*(.*)$/i
+const transitionRe = /^(FADE|CUT|DISSOLVE|SMASH|MATCH|WIPE|TITLE|THE END|END|CONTINUED|MONTAGE|INTERCUT|BACK TO|LATER|FLASHBACK|SUPER|INSERT)\b/
+const notNames = new Set(['INT', 'EXT', 'DAY', 'NIGHT', 'SCENE', 'ACT', 'NARRATOR', 'VOICE', 'V.O', 'O.S', 'ALL', 'EVERYONE', 'CROWD', 'TOGETHER', 'MORNING', 'EVENING'])
+
+function placeOf(rest: string) {
+  return rest.replace(/\s+[-–—]+\s*(DAY|NIGHT|MORNING|EVENING|AFTERNOON|DAWN|DUSK|LATER|CONTINUOUS|SAME TIME|MOMENTS LATER)\b.*$/i, '')
+    .replace(/\s*\(.*?\)\s*/g, ' ').replace(/[.:\s-]+$/, '').trim().toUpperCase()
+}
+
+/** Reads a pasted script. Works best with screenplay layout (INT./EXT. headings, character names above dialogue) or "Name: line" layout. */
+export function analyseScript(text: string, minutes: number): ScriptCounts {
+  const lines = (text ?? '').replace(/\r/g, '').split('\n')
+  let scenes = 0
+  const places = new Set<string>()
+  const speakers = new Map<string, number>()
+  const speak = (raw: string) => {
+    const name = raw.replace(/\s*\(.*?\)\s*/g, ' ').replace(/[^A-Za-z .'-]/g, '').replace(/\s+/g, ' ').trim().toUpperCase()
+    if (name.length < 2 || name.length > 28 || notNames.has(name) || name.split(' ').length > 3) return
+    speakers.set(name, (speakers.get(name) ?? 0) + 1)
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim()
+    if (!line) continue
+    const h = line.match(headingRe) || line.match(sceneWordRe)
+    if (h) { scenes++; const place = placeOf(h[h.length - 1] ?? ''); if (place) places.add(place); continue }
+    // NAME: line of dialogue
+    const colon = line.match(/^([A-Za-z][A-Za-z .'-]{1,27}?)\s*(\(.*?\))?\s*:\s*\S/)
+    if (colon && !transitionRe.test(colon[1].toUpperCase())) { speak(colon[1]); continue }
+    // Screenplay cue: a short line in capitals, with dialogue on the next line.
+    const next = (lines[i + 1] ?? '').trim()
+    if (next && /^[A-Z][A-Z .'-]{1,27}(\s*\(.*?\))?$/.test(line) && !transitionRe.test(line)) speak(line)
+  }
+  const named = [...speakers.values()]
+  const main = named.filter(n => n >= 2).length || Math.min(named.length, 2)
+  const m = Math.max(0.5, minutes || 0)
+  const estScenes = Math.max(1, Math.round(m))
+  return {
+    cast: main || 2,
+    scenes: scenes || estScenes,
+    locations: places.size || Math.max(1, Math.ceil((scenes || estScenes) / 3)),
+    found: { cast: main > 0, scenes: scenes > 0, locations: places.size > 0 },
+  }
 }
 
 /** Day choices for the urgency slider: every day up to two weeks, then wider steps. */

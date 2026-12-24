@@ -1,9 +1,10 @@
 // src/admin/Requests.tsx
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, ExternalLink, LoaderCircle, Trash2, Upload } from 'lucide-react'
-import { errorText, formatDate, signedUrl, statusLabel, supabase } from '../lib'
+import { ArrowLeft, ExternalLink, Image as ImageIcon, LoaderCircle, Trash2, Upload } from 'lucide-react'
+import { errorText, formatDate, kindLabel, signedUrl, statusLabel, supabase } from '../lib'
 import type { Deliverable, Project, ProjectStatus } from '../lib'
-import { deliveryDays, minutesLabel, naira, quoteOrder, useConfig } from '../settings'
+import { analyseScript, canHaveThumbnail, deliveryDays, minutesLabel, naira, quoteOrder, useConfig } from '../settings'
+import QuoteExtras from '../components/QuoteExtras'
 import type { VideoPlan } from '../settings'
 import PlanEditor from '../components/PlanEditor'
 import FilmTotal from '../components/FilmTotal'
@@ -63,7 +64,14 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
   const startPlan: VideoPlan[] = (p.quote_plan ?? p.delivery_plan ?? null)?.map(v => ({ minutes: Number(v.minutes), days: Number(v.days) }))
     ?? [{ minutes: startMinutes, days: deliveryDays(startMinutes, s) }]
   const [plan, setPlan] = useState<VideoPlan[]>(startPlan)
-  const suggested = quoteOrder({ videos: plan, source: p.script_source }, config)
+  const found = analyseScript(p.script_text ?? '', startMinutes)
+  const [cast, setCast] = useState(String(p.cast_count ?? found.cast))
+  const [scenes, setScenes] = useState(String(p.styled_scene_count ?? found.scenes))
+  const [locations, setLocations] = useState(String(p.location_count ?? found.locations))
+  const thumbOk = canHaveThumbnail(p.project_kind)
+  const [thumbs, setThumbs] = useState(Boolean(p.wants_thumbnail))
+  const extras = { cast: Number(cast) || 0, scenes: Number(scenes) || 0, locations: Number(locations) || 0, thumbnails: thumbOk && thumbs }
+  const suggested = quoteOrder({ videos: plan, source: p.script_source, extras }, config)
   const [price, setPrice] = useState(p.quote_naira !== null ? String(p.quote_naira) : '')
   const [days, setDays] = useState(p.quote_days !== null ? String(p.quote_days) : '')
   const [note, setNote] = useState(p.quote_note)
@@ -117,6 +125,10 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
       quote_naira: naira_,
       quote_days: Number(days || suggested.days) || null,
       quote_note: note.trim(),
+      cast_count: extras.cast,
+      styled_scene_count: extras.scenes,
+      location_count: extras.locations,
+      wants_thumbnail: extras.thumbnails,
       status: 'quoted',
     })
   }, 'Quote sent. The client sees it on their project page.')
@@ -142,9 +154,37 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
     setLinkUrl(''); await loadFiles()
   }, 'Link added.')
 
+  async function uploadThumb(d: Deliverable, file: File) {
+    await run('thumb', async () => {
+      if (!supabase) return
+      if (!file.type.startsWith('image/')) throw new Error('Choose an image file (JPG, PNG or WebP).')
+      const path = `${p.id}/thumbs/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]+/g, '-').slice(-80)}`
+      const up = await supabase.storage.from('iq-create-films').upload(path, file, { contentType: file.type })
+      if (up.error) throw up.error
+      const res = await supabase.from('iq_create_deliverables').update({ thumbnail_path: path }).eq('id', d.id)
+      if (res.error) { await supabase.storage.from('iq-create-films').remove([path]); throw res.error }
+      if (d.thumbnail_path) await supabase.storage.from('iq-create-films').remove([d.thumbnail_path])
+      await loadFiles()
+    }, 'Thumbnail added. The client can download it with the film.')
+  }
+
+  const removeThumb = (d: Deliverable) => run('thumb', async () => {
+    if (!supabase || !d.thumbnail_path || !window.confirm('Remove this thumbnail?')) return
+    const res = await supabase.from('iq_create_deliverables').update({ thumbnail_path: null }).eq('id', d.id)
+    if (res.error) throw res.error
+    await supabase.storage.from('iq-create-films').remove([d.thumbnail_path])
+    await loadFiles()
+  }, 'Thumbnail removed.')
+
+  const viewThumb = async (d: Deliverable) => {
+    if (!d.thumbnail_path) return
+    try { window.open(await signedUrl('iq-create-films', d.thumbnail_path, false), '_blank', 'noopener') } catch (e) { setErr(errorText(e)) }
+  }
+
   const removeFile = (d: Deliverable) => run('remove', async () => {
     if (!supabase || !window.confirm(`Remove "${d.title}"?`)) return
-    if (d.file_path) await supabase.storage.from('iq-create-films').remove([d.file_path])
+    const paths = [d.file_path, d.thumbnail_path].filter((x): x is string => Boolean(x))
+    if (paths.length) await supabase.storage.from('iq-create-films').remove(paths)
     const del = await supabase.from('iq_create_deliverables').delete().eq('id', d.id)
     if (del.error) throw del.error
     await loadFiles()
@@ -166,6 +206,7 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
         {profile?.country && <span>{profile.country}</span>}
       </div>
       <div className="adm-meta">
+        <span>{kindLabel(p.project_kind)}{thumbOk && p.wants_thumbnail ? ' · thumbnails asked for' : ''}</span>
         <span>Aspect {p.aspect_ratio}</span><span>{p.visual_style}</span><span>{p.language}</span>
         {p.target_minutes && <span>Asked for {minutesLabel(Number(p.target_minutes))}</span>}
         {p.script_pages && <span>{p.script_pages} pages</span>}
@@ -186,8 +227,24 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
         {p.delivery_plan && <p className="adm-muted">The client asked for: {p.delivery_plan.map((v, i) => `${p.delivery_plan!.length > 1 ? `video ${i + 1} ` : ''}${minutesLabel(Number(v.minutes))} by day ${v.days}`).join(' · ')}</p>}
         {p.client_changed_plan && <p className="adm-msg-ok">The client changed your suggested plan. This is their version.</p>}
         <PlanEditor plan={plan} onChange={setPlan} source={p.script_source} settings={s} />
+        <h3 className="adm-h3">Cast and sets</h3>
+        <p className="adm-muted">Count what the script really needs: main characters that need a character sheet, scenes where people are styled, and locations to style. {p.script_text ? `The script reading found ${found.cast} main characters, ${found.scenes} scenes and ${found.locations} locations${found.found.scenes ? '' : ' (no scene headings, so scenes and locations are a guess)'}.` : 'There is no pasted script to count from, so check the uploaded script or idea.'}{p.cast_count !== null ? ' The boxes start from what the client sent.' : ''}</p>
+        <div className="adm-grid adm-grid-3">
+          <label className="adm-field"><span>Main characters</span><input type="number" min={0} value={cast} onChange={e => setCast(e.target.value)} /><small>{s.cast_included} included, then {naira(s.cast_price_naira)} each</small></label>
+          <label className="adm-field"><span>Scenes with styled people</span><input type="number" min={0} value={scenes} onChange={e => setScenes(e.target.value)} /><small>{s.styled_scenes_included} included, then {naira(s.styled_scene_price_naira)} each</small></label>
+          <label className="adm-field"><span>Locations</span><input type="number" min={0} value={locations} onChange={e => setLocations(e.target.value)} /><small>{s.locations_included} included, then {naira(s.location_price_naira)} each</small></label>
+        </div>
+        {thumbOk && <label className="adm-check"><input type="checkbox" checked={thumbs} onChange={e => setThumbs(e.target.checked)} /> Thumbnails ({plan.length === 1 ? 'one' : `one per video, ${plan.length}`}){p.wants_thumbnail ? ', the client asked for them' : ''}</label>}
+        <div className="adm-breakdown">
+          <div><span>Length, {minutesLabel(suggested.minutes)}</span><strong>{naira(suggested.production)}</strong></div>
+          {p.script_source === 'idea' && <div><span>Script writing</span><strong>{suggested.writing === null ? 'not set' : naira(suggested.writing)}</strong></div>}
+          <QuoteExtras q={{ ...suggested, thumbnails: null }} rowClass="" />
+          {suggested.job !== suggested.standard && <div><span>{suggested.job > suggested.standard ? 'Rush' : 'Delivery-date saving'}</span><strong>{suggested.job > suggested.standard ? '+' : '−'}{naira(Math.abs(suggested.job - suggested.standard))}</strong></div>}
+          {suggested.thumbnails && <QuoteExtras q={{ ...suggested, effortLines: [] }} rowClass="" />}
+          <div className="adm-breakdown-total"><span>Formula total</span><strong>{naira(suggested.total)}</strong></div>
+        </div>
         <div className="adm-grid">
-          <label className="adm-field"><span>Price (₦)</span><input type="number" min={0} value={price} onChange={e => setPrice(e.target.value)} placeholder={String(suggested.total)} /><small>Formula: {naira(suggested.total)}{suggested.writing === null ? ' + writing fee (not set)' : ''}. Empty uses the formula.</small></label>
+          <label className="adm-field"><span>Price (₦)</span><input type="number" min={0} value={price} onChange={e => setPrice(e.target.value)} placeholder={String(suggested.total)} /><small>Formula: {naira(suggested.total)}{suggested.writing === null ? ' + writing fee (not set)' : ''}. Empty uses the formula. If you change the cast, scenes, locations or thumbnails, clear this box so the price follows.</small></label>
           <label className="adm-field"><span>Last delivery (days after payment)</span><input type="number" min={0} value={days} onChange={e => setDays(e.target.value)} placeholder={String(suggested.days)} /></label>
         </div>
         <label className="adm-field"><span>Note to the client (what we will change in the script, what's included)</span><textarea rows={3} value={note} onChange={e => setNote(e.target.value)} /></label>
@@ -217,7 +274,14 @@ function RequestDetail({ project: p, profile, canQuote, onBack, onChange }: { pr
     <div className="adm-card">
       <h2>Finished film</h2>
       {!paid && <p className="adm-muted">You can add files now; the client sees them only after paying.</p>}
-      {files.length > 0 && <ul className="adm-files">{files.map(d => <li key={d.id}><span>{d.title}{d.duration_seconds !== null ? ` · ${clockLength(Number(d.duration_seconds))}` : ''}{d.size_bytes ? ` · ${(d.size_bytes / 1048576).toFixed(1)} MB` : ''}{d.external_url ? ' · link' : ''}</span><button type="button" aria-label="Remove" onClick={() => void removeFile(d)}><Trash2 size={14} /></button></li>)}</ul>}
+      {thumbOk && p.wants_thumbnail && <p className="adm-msg-ok">This client asked for thumbnails. Add one to each film below.</p>}
+      {files.length > 0 && <ul className="adm-files">{files.map(d => <li key={d.id}><span>{d.title}{d.duration_seconds !== null ? ` · ${clockLength(Number(d.duration_seconds))}` : ''}{d.size_bytes ? ` · ${(d.size_bytes / 1048576).toFixed(1)} MB` : ''}{d.external_url ? ' · link' : ''}</span>
+        <span className="adm-file-actions">
+          {thumbOk && (d.thumbnail_path
+            ? <><button type="button" className="adm-link" onClick={() => void viewThumb(d)}><ImageIcon size={13} /> Thumbnail</button><button type="button" aria-label="Remove thumbnail" onClick={() => void removeThumb(d)}><Trash2 size={13} /></button></>
+            : <label className="adm-link adm-upload-mini"><ImageIcon size={13} /> {busy === 'thumb' ? 'Uploading…' : 'Add thumbnail'}<input type="file" accept="image/*" disabled={!!busy} onChange={e => { const f = e.target.files?.[0]; if (f) void uploadThumb(d, f); e.target.value = '' }} /></label>)}
+          <button type="button" aria-label="Remove" onClick={() => void removeFile(d)}><Trash2 size={14} /></button>
+        </span></li>)}</ul>}
       {files.length > 0 && <FilmTotal files={files} quoted={p.quote_minutes ?? p.estimate_minutes} />}
       <label className="adm-btn adm-btn-ghost adm-upload"><Upload size={14} /> {busy === 'upload' ? 'Uploading…' : 'Upload a file'}<input type="file" accept="video/*,.zip,.srt,.pdf" disabled={!!busy} onChange={e => { const f = e.target.files?.[0]; if (f) void uploadFilm(f); e.target.value = '' }} /></label>
       <p className="adm-muted">Large films upload more reliably as a link (Google Drive, Cloudflare R2, Dropbox).</p>

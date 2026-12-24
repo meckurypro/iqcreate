@@ -3,8 +3,9 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, FileText, LoaderCircle, Upload, X } from 'lucide-react'
-import { errorText, supabase } from '../lib'
-import { approxForeign, countWords, dayDate, dayOptions, deliveryDays, estimateMinutes, fastestDays, minutesLabel, naira, planVideos, quoteOrder, timingLabel, useConfig } from '../settings'
+import { errorText, projectKinds, supabase } from '../lib'
+import { analyseScript, approxForeign, canHaveThumbnail, countWords, dayDate, dayOptions, deliveryDays, estimateMinutes, fastestDays, minutesLabel, naira, planVideos, quoteOrder, timingLabel, useConfig } from '../settings'
+import QuoteExtras from '../components/QuoteExtras'
 import { useAuth } from '../auth'
 
 const aspectRatios = [
@@ -34,6 +35,9 @@ export default function NewProject() {
   })
   const [file, setFile] = useState<File | null>(null)
   const [fileWords, setFileWords] = useState(0)
+  const [kind, setKind] = useState('film')
+  const [wantsThumb, setWantsThumb] = useState(false)
+  const [counts, setCounts] = useState<{ cast?: number; scenes?: number; locations?: number }>({})
   const [accepted, setAccepted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -47,7 +51,15 @@ export default function NewProject() {
   const videoCount = Math.max(1, Math.min(count, Math.floor((estMinutes || s.min_order_minutes) / s.min_order_minutes)))
   const basePlan = planVideos(estMinutes || s.min_order_minutes, videoCount, when.last, when.spread && videoCount > 1, s)
   const videos = basePlan.map((v, i) => ({ minutes: overrides[i]?.minutes ?? v.minutes, days: overrides[i]?.days ?? v.days }))
-  const q = quoteOrder({ videos, source }, config)
+  const detected = analyseScript(scriptText, estMinutes)
+  const cast = counts.cast ?? detected.cast
+  const scenes = counts.scenes ?? detected.scenes
+  const locations = counts.locations ?? detected.locations
+  const thumbOk = canHaveThumbnail(kind)
+  const extras = { cast, scenes, locations, thumbnails: thumbOk && wantsThumb }
+  const q = quoteOrder({ videos, source, extras }, config)
+  const setCount_ = (k: 'cast' | 'scenes' | 'locations', v: string) => setCounts(c => ({ ...c, [k]: v === '' ? undefined : Math.max(0, Math.min(999, Math.round(Number(v) || 0))) }))
+  const readFromScript = source === 'client_script' && inputMode === 'paste' && (detected.found.cast || detected.found.scenes)
   const lastOptions = dayOptions(estMinutes || s.min_order_minutes, s)
   const reshape = (fn: () => void) => { fn(); setOverrides({}) }
   const editVideo = (i: number, k: 'minutes' | 'days', v: number) => setOverrides(o => ({ ...o, [i]: { ...o[i], [k]: v } }))
@@ -101,6 +113,11 @@ export default function NewProject() {
         estimate_minutes: q.minutes,
         estimate_naira: q.writing === null ? null : q.total,
         estimate_days: q.days,
+        project_kind: kind,
+        wants_thumbnail: extras.thumbnails,
+        cast_count: cast,
+        styled_scene_count: scenes,
+        location_count: locations,
       }).select('id').single()
       if (error) throw error
       navigate(`/dashboard/projects/${data.id}`, { replace: true, state: { justSent: true } })
@@ -118,6 +135,7 @@ export default function NewProject() {
         <div className="new-main">
           <fieldset className="card">
             <legend>1. Your story</legend>
+            <label className="f"><span>What are we making?</span><select value={kind} onChange={e => setKind(e.target.value)}>{projectKinds.map(k => <option key={k.value} value={k.value}>{k.label}</option>)}</select></label>
             <label className="f"><span>Project name</span><input required minLength={2} maxLength={160} value={form.title} onChange={e => set('title', e.target.value)} placeholder="e.g. The Village Wedding, episode 1" /></label>
             <div className="f"><span>What do you have?</span>
               <div className="seg">
@@ -181,7 +199,21 @@ export default function NewProject() {
           </fieldset>
 
           <fieldset className="card">
-            <legend>3. How it should look</legend>
+            <legend>3. Cast and sets</legend>
+            <p className="hint">Length sets most of the price. We also design every main character, style the people in each scene and dress each location, so these add a little. {readFromScript ? 'We counted these from your script.' : 'These are our first guess.'} You can correct them, and we check them before your quote.</p>
+            <div className="f-row f-row-3">
+              <label className="f"><span>Main characters</span><input type="number" min={0} max={999} value={cast} onChange={e => setCount_('cast', e.target.value)} /><small>{s.cast_included} included, then {naira(s.cast_price_naira)} each</small></label>
+              <label className="f"><span>Scenes with styled people</span><input type="number" min={0} max={999} value={scenes} onChange={e => setCount_('scenes', e.target.value)} /><small>{s.styled_scenes_included} included, then {naira(s.styled_scene_price_naira)} each</small></label>
+              <label className="f"><span>Locations</span><input type="number" min={0} max={999} value={locations} onChange={e => setCount_('locations', e.target.value)} /><small>{s.locations_included} included, then {naira(s.location_price_naira)} each</small></label>
+            </div>
+            {thumbOk && <label className="accept accept-quiet">
+              <input type="checkbox" checked={wantsThumb} onChange={e => setWantsThumb(e.target.checked)} />
+              <span><strong>Add a thumbnail for {videoCount > 1 ? 'each video' : 'my film'}.</strong> You get one free for every {naira(s.free_thumbnail_every_naira)} of your order. Any others are {naira(s.thumbnail_price_naira)} each.{q.thumbnails ? ` For this order: ${q.thumbnails.free === q.thumbnails.count ? (q.thumbnails.count === 1 ? 'free' : 'all free') : q.thumbnails.free > 0 ? `${q.thumbnails.free} free, ${naira(q.thumbnails.price)} for the rest` : naira(q.thumbnails.price)}.` : ''}</span>
+            </label>}
+          </fieldset>
+
+          <fieldset className="card">
+            <legend>4. How it should look</legend>
             <div className="f-row">
               <label className="f"><span>Aspect ratio</span><select value={form.aspect_ratio} onChange={e => set('aspect_ratio', e.target.value)}>{aspectRatios.map(a => <option key={a.value} value={a.value}>{a.label}</option>)}</select></label>
               <label className="f"><span>Look</span><select value={form.visual_style} onChange={e => set('visual_style', e.target.value)}>{looks.map(l => <option key={l}>{l}</option>)}</select></label>
@@ -208,7 +240,9 @@ export default function NewProject() {
               {lengthSource && <small className="est-from">Based on {lengthSource}</small>}
               <div className="est-line"><span>Production</span><strong>{naira(q.production)}</strong></div>
               {source === 'idea' && <div className="est-line"><span>Script writing</span><strong>{q.writing === null ? 'after review' : naira(q.writing)}</strong></div>}
-              {q.total !== q.standard && <div className="est-line"><span>{q.total > q.standard ? 'Rush' : 'Delivery-date saving'}</span><strong>{q.total > q.standard ? '+' : '−'}{naira(Math.abs(q.total - q.standard))}</strong></div>}
+              <QuoteExtras q={{ ...q, thumbnails: null }} />
+              {q.job !== q.standard && <div className="est-line"><span>{q.job > q.standard ? 'Rush' : 'Delivery-date saving'}</span><strong>{q.job > q.standard ? '+' : '−'}{naira(Math.abs(q.job - q.standard))}</strong></div>}
+              {q.thumbnails && <QuoteExtras q={{ ...q, effortLines: [] }} />}
               <div className="est-total"><span>Total</span><strong>{naira(q.total)}</strong><small>{approxForeign(q.total, s)}</small></div>
               <div className="est-line"><span>{q.videos.length > 1 ? 'Last video' : 'Ready'}</span><strong>day {q.days}</strong></div>
             </> : <p className="muted">Paste your script or type a length to see the price and delivery time.</p>}

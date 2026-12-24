@@ -25,6 +25,17 @@ const numberFields: { key: NumKey; label: string; hint?: string }[] = [
   { key: 'approx_ngn_per_usd', label: '₦ per $1 (approximate)' },
 ]
 
+const effortFields: { key: NumKey; label: string; hint?: string }[] = [
+  { key: 'cast_included', label: 'Main characters included' },
+  { key: 'cast_price_naira', label: 'Each extra main character (₦)', hint: 'Character sheet' },
+  { key: 'styled_scenes_included', label: 'Styled scenes included' },
+  { key: 'styled_scene_price_naira', label: 'Each extra styled scene (₦)', hint: 'Scene where people are styled' },
+  { key: 'locations_included', label: 'Locations included' },
+  { key: 'location_price_naira', label: 'Each extra location (₦)', hint: 'Location to style' },
+  { key: 'thumbnail_price_naira', label: 'Thumbnail price (₦)', hint: 'Each thumbnail beyond the free ones' },
+  { key: 'free_thumbnail_every_naira', label: 'One free thumbnail for every (₦)', hint: 'Of the order total' },
+]
+
 function PairsEditor({ title, help, a, b, value, onChange }: { title: string; help: string; a: string; b: string; value: Pair[]; onChange: (v: Pair[]) => void }) {
   const set = (i: number, k: 0 | 1, n: number) => onChange(value.map((p, j) => j === i ? (k === 0 ? [n, p[1]] : [p[0], n]) as Pair : p))
   return <div className="adm-card">
@@ -58,6 +69,9 @@ export default function SettingsEditor() {
   const previewRush = calculateQuote({ minutes: 15, source: 'client_script', days: 2 }, cfg)
   const previewLate = calculateQuote({ minutes: 15, source: 'client_script', days: 90 }, cfg)
   const previewIdea = calculateQuote({ minutes: 15, source: 'idea' }, cfg)
+  const busyExtras = { cast: 6, scenes: 20, locations: 6, thumbnails: true }
+  const previewBusy = calculateQuote({ minutes: 15, source: 'client_script', extras: busyExtras }, cfg)
+  const previewSmall = calculateQuote({ minutes: 3, source: 'client_script', extras: { cast: 2, scenes: 4, locations: 2, thumbnails: true } }, cfg)
   const sorted = (v: Pair[]) => [...v].filter(p => p.every(Number.isFinite)).sort((x, y) => x[0] - y[0])
 
   async function save() {
@@ -84,6 +98,15 @@ export default function SettingsEditor() {
       </div>
       <label className="adm-field"><span>Script adaptation notice (clients tick this before sending)</span><textarea rows={3} value={settings.adaptation_notice} onChange={e => setS('adaptation_notice', e.target.value)} /></label>
       <p className="adm-result">Check, 15 minutes from a script: <strong>{naira(preview.total)}</strong> in {preview.days} days, <strong>{naira(previewRush.total)}</strong> in 2 days, <strong>{naira(previewLate.total)}</strong> in 90 days. From an idea: <strong>{previewIdea.writing === null ? `${naira(previewIdea.production)} + writing fee` : naira(previewIdea.total)}</strong>.</p>
+    </div>
+
+    <div className="adm-card">
+      <h2>Cast, sets and thumbnails</h2>
+      <p className="adm-muted">Length sets the main price. Each main character, styled scene and location beyond those included adds its price before the delivery-date rush or saving. Thumbnails are for films and series: one per video, one free for every set amount of the order total, and the rest at the thumbnail price.</p>
+      <div className="adm-grid">
+        {effortFields.map(f => <label key={f.key} className="adm-field"><span>{f.label}</span><input type="number" min={0} step="any" value={settings[f.key]} onChange={e => setS(f.key, Number(e.target.value))} />{f.hint && <small>{f.hint}</small>}</label>)}
+      </div>
+      <p className="adm-result">Check, 15 minutes with 6 characters, 20 styled scenes, 6 locations and a thumbnail: <strong>{naira(previewBusy.total)}</strong> (extras {naira(previewBusy.effort)}, thumbnail {previewBusy.thumbnails?.price ? naira(previewBusy.thumbnails.price) : 'free'}). 3 minutes with the included cast and sets and a thumbnail: <strong>{naira(previewSmall.total)}</strong> (thumbnail {previewSmall.thumbnails?.price ? naira(previewSmall.thumbnails.price) : 'free'}).</p>
     </div>
 
     <PairsEditor title="Price list" help="The price for an order's total length at standard delivery. Lengths in between are priced on a straight line between the rows." a="TOTAL MINUTES" b="PRICE (₦)" value={settings.price_ladder} onChange={v => setS('price_ladder', v)} />

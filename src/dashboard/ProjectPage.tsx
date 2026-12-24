@@ -1,8 +1,8 @@
 // src/dashboard/ProjectPage.tsx
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Download, ExternalLink, LoaderCircle } from 'lucide-react'
-import { errorText, formatDate, paystack, signedUrl, statusLabel, supabase, whatsappLink } from '../lib'
+import { ArrowLeft, CheckCircle2, Download, ExternalLink, Image as ImageIcon, LoaderCircle } from 'lucide-react'
+import { errorText, formatDate, kindLabel, paystack, projectExtras, signedUrl, statusLabel, supabase, whatsappLink } from '../lib'
 import type { Deliverable, Project, ProjectStatus } from '../lib'
 import { approxForeign, dayDate, minutesLabel, naira, quoteOrder, timingLabel, useConfig } from '../settings'
 import type { VideoPlan } from '../settings'
@@ -13,6 +13,7 @@ import FilmTotal from '../components/FilmTotal'
 import { ClientFilesCard } from '../components/ClientFiles'
 import { ReferencesCard } from '../components/References'
 import { clockLength } from '../videoLength'
+import { countsText, thumbnailText } from '../components/QuoteExtras'
 
 const flow: ProjectStatus[] = ['in_review', 'quoted', 'paid', 'in_production', 'delivered']
 
@@ -97,6 +98,11 @@ export default function ProjectPage() {
     } catch (err) { setError(errorText(err)) }
   }
 
+  async function openThumb(d: Deliverable) {
+    if (!d.thumbnail_path) return
+    try { window.open(await signedUrl('iq-create-films', d.thumbnail_path), '_blank', 'noopener') } catch (err) { setError(errorText(err)) }
+  }
+
   async function openScript() {
     if (!project?.script_file_path) return
     try { window.open(await signedUrl('iq-create-scripts', project.script_file_path), '_blank', 'noopener') } catch (err) { setError(errorText(err)) }
@@ -111,12 +117,14 @@ export default function ProjectPage() {
   const plan: VideoPlan[] = (p.quote_plan ?? []).map(v => ({ minutes: Number(v.minutes), days: Number(v.days) }))
   const canEdit = p.status === 'quoted' && !p.paid_at && plan.length > 0 && p.team_plan !== null && p.team_quote_naira !== null
   const cfg = { settings: s }
-  const planQuote = plan.length ? quoteOrder({ videos: plan, source: p.script_source }, cfg) : null
-  const teamQuote = p.team_plan?.length ? quoteOrder({ videos: p.team_plan.map(v => ({ minutes: Number(v.minutes), days: Number(v.days) })), source: p.script_source }, cfg) : null
+  const extras = projectExtras(p)
+  const planQuote = plan.length ? quoteOrder({ videos: plan, source: p.script_source, extras }, cfg) : null
+  const teamQuote = p.team_plan?.length ? quoteOrder({ videos: p.team_plan.map(v => ({ minutes: Number(v.minutes), days: Number(v.days) })), source: p.script_source, extras }, cfg) : null
   const teamMinutes = teamQuote?.minutes ?? 0
   // Same as the server: the formula price for the new plan, scaled by any change the team made to the formula price.
   const factor = teamQuote && teamQuote.total > 0 && p.team_quote_naira ? p.team_quote_naira / teamQuote.total : 1
-  const draftQuote = draft ? quoteOrder({ videos: draft, source: p.script_source }, cfg) : null
+  const draftQuote = draft ? quoteOrder({ videos: draft, source: p.script_source, extras }, cfg) : null
+  const hasCounts = p.cast_count !== null || p.styled_scene_count !== null || p.location_count !== null
   const draftPrice = draftQuote ? Math.round(draftQuote.total * factor / 100) * 100 : amount
   const draftTooShort = Boolean(draftQuote && draftQuote.minutes < teamMinutes - 0.01)
 
@@ -145,6 +153,10 @@ export default function ProjectPage() {
               <div><span>{plan.length > 1 ? 'Last video' : 'Ready in'}</span><strong>{p.quote_days ?? '—'} days after payment</strong></div>
               <div><span>Price</span><strong>{naira(amount)}</strong><small>{approxForeign(amount, s)}</small></div>
             </div>
+            {(hasCounts || planQuote?.thumbnails) && planQuote && <div className="quote-breakdown">
+              {hasCounts && <div><span>Priced for {countsText(planQuote)}</span></div>}
+              {planQuote.thumbnails && <div><span>{thumbnailText(planQuote.thumbnails)}{planQuote.thumbnails.price ? ' (included in the price)' : ''}</span><strong>{planQuote.thumbnails.price ? `+${naira(planQuote.thumbnails.price)}` : 'Free'}</strong></div>}
+            </div>}
             {p.quote_note && <p className="quote-note">{p.quote_note}</p>}
             {canEdit && !draft && <div className="plan-summary">
               <span className="plan-summary-head">{p.client_changed_plan ? 'Your plan' : 'Our suggested plan'}</span>
@@ -174,7 +186,7 @@ export default function ProjectPage() {
 
           {p.paid_at && files.length > 0 && <div className="card">
             <span className="eyebrow">YOUR FILES</span>
-            <ul className="file-list">{files.map(d => <li key={d.id}><span>{d.title}<small>{d.duration_seconds !== null ? `${clockLength(Number(d.duration_seconds))} · ` : ''}{formatDate(d.created_at)}</small></span><button type="button" className="button button-outline" onClick={() => void openFile(d)}>{d.file_path ? <><Download size={15} /> Download</> : <><ExternalLink size={15} /> Open</>}</button></li>)}</ul>
+            <ul className="file-list">{files.map(d => <li key={d.id}><span>{d.title}<small>{d.duration_seconds !== null ? `${clockLength(Number(d.duration_seconds))} · ` : ''}{formatDate(d.created_at)}</small></span><div className="file-actions">{d.thumbnail_path && <button type="button" className="button button-outline" onClick={() => void openThumb(d)}><ImageIcon size={15} /> Thumbnail</button>}<button type="button" className="button button-outline" onClick={() => void openFile(d)}>{d.file_path ? <><Download size={15} /> Download</> : <><ExternalLink size={15} /> Open</>}</button></div></li>)}</ul>
             <FilmTotal files={files} quoted={p.quote_minutes ?? p.estimate_minutes} />
             {p.status === 'delivered' && <p className="muted">Want changes? {s.revisions_included > 0 ? `${s.revisions_included === 1 ? 'One round is' : `${s.revisions_included} rounds are`} included. ` : ''}<a className="inline-link" href={whatsappLink(`Hello IQ Create. I'd like changes to my project "${p.title}".`)} target="_blank" rel="noreferrer">Tell us on WhatsApp</a>.</p>}
           </div>}
@@ -192,6 +204,7 @@ export default function ProjectPage() {
           <div className="card brief">
             <span className="eyebrow">YOUR BRIEF</span>
             <dl>
+              <div><dt>Project</dt><dd>{kindLabel(p.project_kind)}{extras.thumbnails ? ', with thumbnails' : ''}</dd></div>
               <div><dt>Source</dt><dd>{p.script_source === 'idea' ? 'Idea for us to write' : 'Your script'}</dd></div>
               {p.order_type === 'plan' ? <div><dt>Plan</dt><dd>{p.monthly_minutes} min a month for {p.plan_months} months</dd></div> : <div><dt>Videos</dt><dd>{p.video_count}{p.target_minutes ? `, ${minutesLabel(Number(p.target_minutes))} in total` : ''}</dd></div>}
               {p.delivery_plan && p.delivery_plan.length > 0 && <div><dt>Delivery you asked for</dt><dd>{p.delivery_plan.map((v, i) => `${p.delivery_plan!.length > 1 ? `Video ${i + 1}: ` : ''}${minutesLabel(Number(v.minutes))} by day ${v.days} after payment`).join(' · ')}</dd></div>}

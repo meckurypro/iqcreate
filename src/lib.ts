@@ -78,9 +78,30 @@ export type Project = {
   paid_at: string | null
   paid_amount_naira: number | null
   due_date: string | null
+  project_kind: string
+  wants_thumbnail: boolean
+  cast_count: number | null
+  styled_scene_count: number | null
+  location_count: number | null
 }
 
-export type Deliverable = { id: string; project_id: string; created_at: string; title: string; file_path: string | null; external_url: string | null; size_bytes: number | null; duration_seconds: number | null }
+export const projectKinds = [
+  { value: 'film', label: 'Film or short film' },
+  { value: 'series', label: 'Series or skit episodes' },
+  { value: 'music_video', label: 'Music video' },
+  { value: 'advert', label: 'Advert or brand video' },
+  { value: 'podcast', label: 'Podcast or talking video' },
+  { value: 'other', label: 'Something else' },
+]
+export const kindLabel = (k: string | null | undefined) => projectKinds.find(x => x.value === k)?.label ?? 'Film or short film'
+
+/** The extras a project is priced with. Empty counts are treated as none. */
+export const projectExtras = (p: Pick<Project, 'cast_count' | 'styled_scene_count' | 'location_count' | 'wants_thumbnail' | 'project_kind'>) => ({
+  cast: Number(p.cast_count ?? 0), scenes: Number(p.styled_scene_count ?? 0), locations: Number(p.location_count ?? 0),
+  thumbnails: Boolean(p.wants_thumbnail) && ['film', 'series'].includes(p.project_kind ?? 'film'),
+})
+
+export type Deliverable = { id: string; project_id: string; created_at: string; title: string; file_path: string | null; external_url: string | null; size_bytes: number | null; duration_seconds: number | null; thumbnail_path?: string | null }
 
 export const formatDate = (iso: string | null) => iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
 

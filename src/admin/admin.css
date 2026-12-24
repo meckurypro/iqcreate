@@ -65,3 +65,12 @@
 .trim-controls input[type=range] { width: 100%; accent-color: var(--accent); }
 .trim-note { margin: 0; font-size: 13px; }
 @media (max-width: 640px) { .trim-body { grid-template-columns: 1fr; } }
+.adm-h3{font-size:14px;margin:18px 0 4px}
+.adm-grid-3{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.adm-check{display:flex;gap:8px;align-items:center;font-size:13px;margin:10px 0}
+.adm-breakdown{display:grid;gap:5px;margin:14px 0;padding:12px 14px;border-radius:12px;background:var(--surface-2,rgba(0,0,0,.04));font-size:13px}
+.adm-breakdown>div{display:flex;justify-content:space-between;gap:12px}
+.adm-breakdown-total{border-top:1px solid var(--line,rgba(0,0,0,.1));padding-top:6px;margin-top:2px;font-weight:700}
+.adm-file-actions{display:inline-flex;gap:10px;align-items:center}
+.adm-upload-mini{position:relative;overflow:hidden}
+.adm-upload-mini input{position:absolute;inset:0;opacity:0;cursor:pointer}
